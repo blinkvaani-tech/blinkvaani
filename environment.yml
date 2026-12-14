@@ -1,0 +1,12 @@
+name: dlib-local
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - dlib
+  - opencv
+  - numpy
+  - pandas
+  - matplotlib
+  - notebook

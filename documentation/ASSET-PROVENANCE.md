@@ -1,0 +1,8 @@
+# Release assets and distribution
+
+The local project reuses the owner's existing Dlib 68-point predictor. The source release omits predictor weights. Dlib links the predictor to iBUG 300-W and notes the training-data restriction on commercial use. The iBUG page identifies its annotations as research-only. Neither source establishes unrestricted redistribution rights for this supplied weight file. For a fresh extraction, set BLINKVAANI_LANDMARK_MODEL to the full path of a predictor you have permission to use. The build never downloads a copy. [Dlib predictor notes](https://dlib.net/face_landmark_detection.py.html) · [iBUG annotations](https://ibug.doc.ic.ac.uk/resources/facial-point-annotations/)
+
+The sample JPEG is the NASA portrait of Eileen Collins distributed through scikit-image. It is used in an integration test of facial landmarks. Scikit-image identifies this photograph as public domain. [Sample provenance](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut)
+
+The release contains source notebooks with cleared outputs, synthetic in-memory test fixtures, and project-generated demonstration material. User databases, snapshots, SMTP information, private research recordings, participant datasets and trained classifiers are excluded. The legacy third-party adaptation of a Kaggle notebook remains in the original workspace. Only the project's own research notebooks are included in the source release. React, React DOM and Scheduler are bundled for offline use. Their notices accompany the build. Additional development dependencies are identified in the frontend lockfile.
+

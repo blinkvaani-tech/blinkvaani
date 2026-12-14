@@ -1,0 +1,235 @@
+/* Theme tokens harmonize with BlinkVaani AI design system (#0F172A, #0284C7, #14B8A6, #F8FAFC, #334155). */
+.shell {
+  --ink: #0f172a;
+  --surface: #ffffff;
+  --quiet: #334155;
+  --line: #cbd5e1;
+  --wash: #f8fafc;
+  --tint: #e0f2fe;
+  --accent: #0369a1;
+  background: var(--wash);
+  color: var(--ink);
+  font-family: Inter, "Nirmala UI", "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif;
+}
+.shell.dark {
+  color-scheme: dark;
+  --ink: #f8fafc;
+  --surface: #1e293b;
+  --quiet: #cbd5e1;
+  --line: #334155;
+  --wash: #0f172a;
+  --tint: #172554;
+  --accent: #38bdf8;
+}
+.shell.contrast {
+  --ink: #071016;
+  --quiet: #152732;
+  --line: #455963;
+  filter: none;
+}
+.shell.dark.contrast {
+  --ink: white;
+  --quiet: #eff6fa;
+  --line: #cbdce4;
+}
+.shell aside {
+  background: #0f172a;
+}
+.shell .card,
+.shell dialog,
+.profile-menu > div {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.shell .hero,
+.shell .signal,
+.shell .toast,
+.shell .banner {
+  background: var(--tint);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.shell .hero h1 {
+  max-width: 12ch;
+}
+.shell .hero h2 {
+  font-size: clamp(28px, 4vw, 46px);
+}
+.shell .top,
+.shell .bottom,
+.shell .item {
+  border-color: var(--line);
+}
+.shell .body a {
+  color: var(--accent);
+}
+.shell .body .primary,
+.shell .primary:hover {
+  background: #0369a1;
+  color: white;
+  border-color: #0369a1;
+}
+.shell label input,
+.shell select,
+.shell textarea {
+  background: var(--wash);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.shell button:not(.primary),
+.shell .btn:not(.primary) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.shell .scanned {
+  color: #15210c !important;
+}
+.shell button,
+.shell .btn {
+  min-height: 44px;
+}
+.shell .status,
+.shell .muted,
+.shell .linkcard p,
+.shell .pagehead small,
+.shell .hero small,
+.shell .signal small,
+.prototype-note {
+  color: var(--quiet);
+}
+.shell .large,
+.shell.large nav a {
+  font-size: 1em;
+}
+.prototype-note {
+  margin-top: 28px;
+  font-size: 0.85em;
+}
+.profile-menu {
+  position: relative;
+}
+.profile-menu summary {
+  cursor: pointer;
+  padding: 9px 12px;
+  font-weight: 650;
+}
+.profile-menu > div {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+  min-width: 160px;
+  border-radius: 8px;
+  z-index: 5;
+  padding: 15px;
+}
+.weekchart {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px 0 2px;
+}
+.weekchart > div {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.weekchart span {
+  width: min(70%, 55px);
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+.weekchart small {
+  color: var(--quiet);
+}
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-width: min(420px, 90vw);
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #1024328f;
+}
+  .skeleton {
+    padding: 2rem;
+    border-radius: 8px;
+    background: var(--tint);
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 10px 0;
+  }
+  th,
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  aside .navgroup {
+    margin: 18px 12px 6px;
+  }
+  aside .navgroup:first-of-type {
+    margin-top: 12px;
+  }
+  fieldset {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+  }
+.print-selection {
+  display: none;
+}
+button,
+.btn {
+  transition: background-color 0.14s ease;
+}
+.reduce-motion * {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (max-width: 650px) {
+  .weekchart {
+    gap: 3px;
+  }
+  .top .buttons {
+    gap: 4px;
+  }
+  .profile-menu summary {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media print {
+  .history-screen,
+  .prototype-note,
+  dialog {
+    display: none !important;
+  }
+  .print-selection {
+    display: block;
+  }
+  .shell,
+  .shell .card {
+    background: white;
+    color: black;
+  }
+  .print-selection p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

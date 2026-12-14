@@ -1,0 +1,275 @@
+// Verify public website navigation, team cards, SEO, guest boundaries, role redirects, responsiveness, and accessibility.
+const { chromium, expect } = require("@playwright/test");
+const { spawn, execFileSync } = require("node:child_process");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "../..");
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "blink-public-site-"));
+const port = process.env.BLINK_PUBLIC_PORT || "0";
+const python =
+  process.env.BLINK_PYTHON ||
+  path.join(root, ".blinkvaani-env", "Scripts", "python.exe");
+const server = spawn(
+  python,
+  ["-m", "blinkvaani", "serve", "--local-mail", "--port", String(port)],
+  {
+    cwd: root,
+    env: { ...process.env, BLINKVAANI_DATA: temp, PYTHONIOENCODING: "utf-8" },
+    windowsHide: true,
+  },
+);
+
+let browser;
+let log = "";
+server.stdout.on("data", (d) => (log += d));
+server.stderr.on("data", (d) => (log += d));
+
+async function runAxe(page, name, failures) {
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  const violations = await page.evaluate(async () => {
+    const res = await axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+    });
+    return res.violations.map(
+      (v) => v.id + " (" + v.nodes.map((n) => n.target.join(" ")).join(", ") + ")",
+    );
+  });
+  for (const v of violations) failures.push(`${name}: ${v}`);
+}
+
+async function checkNoOverflow(page, name) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  assert.equal(overflow, false, `Horizontal overflow detected on ${name}`);
+}
+
+async function main() {
+  const base = await require("./test-server.cjs")(server, temp, () => log);
+  browser = await chromium.launch({
+    channel: process.env.BLINK_BROWSER || "msedge",
+    headless: true,
+  });
+
+  const failures = [];
+  const consoleErrors = [];
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+  page.on("pageerror", (e) => consoleErrors.push(e.message));
+
+  // 1. Public Homepage loads without dashboard sidebar & renders key sections
+  await page.goto(base + "/");
+  await expect(
+    page.getByRole("heading", { name: "Your Eyes. Your Voice." }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Let's Start →" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try as Guest" }).first()).toBeVisible();
+  await expect(page.getByText("Bengare Bhagyashree").first()).toBeVisible();
+  await expect(page.getByText("Chavan Bhumika").first()).toBeVisible();
+  await expect(page.getByText("Jadhav Trupti").first()).toBeVisible();
+  await expect(page.getByText("Prof. Dhumal S.N.").first()).toBeVisible();
+  await runAxe(page, "Home", failures);
+
+  // Homepage interactive Morse demo (Dot/Dash without camera)
+  await page.getByRole("button", { name: "• Dot (Short blink)" }).click();
+  await page.getByRole("button", { name: "• Dot (Short blink)" }).click();
+  await page.getByRole("button", { name: "Commit letter" }).click();
+  await expect(page.getByLabel("Decoded output")).toHaveValue("I");
+
+  // 2. All 8 Public Routes & Browser Back/Forward + Accessibility + Mobile layout
+  const publicRoutes = [
+    ["/", "Your Eyes. Your Voice."],
+    ["/about", /Decoding of Morse Code/],
+    ["/features", /Assistive & AI Capabilities/],
+    ["/how-it-works", "How BlinkVaani Works"],
+    ["/research", /Machine Learning & Field Trial Framework/],
+    ["/team", /Our Team & Guidance/],
+    ["/contact", "Get in Touch"],
+    ["/privacy", /Data Protection, Consent/],
+  ];
+
+  for (const [routePath, headingMatch] of publicRoutes) {
+    await page.goto(base + routePath);
+    await expect(page.locator("h1").first()).toContainText(headingMatch);
+    await runAxe(page, routePath, failures);
+  }
+
+  // Click through nav links and verify Back/Forward navigation
+  await page.goto(base + "/");
+  await page.locator("#public-primary-nav").getByRole("link", { name: "Team" }).click();
+  await expect(page).toHaveURL(base + "/team");
+  await expect(page.locator("h1")).toContainText("Our Team");
+  await page.goBack();
+  await expect(page).toHaveURL(base + "/");
+  await page.goForward();
+  await expect(page).toHaveURL(base + "/team");
+
+  // Check mobile responsiveness on all public pages + login + guest
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [routePath] of [...publicRoutes, ["/login", ""], ["/guest", ""]]) {
+    await page.goto(base + routePath);
+    await checkNoOverflow(page, `mobile ${routePath}`);
+  }
+  await page.setViewportSize({ width: 1366, height: 900 });
+
+  // 3. Unauthenticated "Let's Start" redirects to /login
+  await page.goto(base + "/");
+  await page.getByRole("link", { name: "Let's Start →" }).first().click();
+  await expect(page).toHaveURL(base + "/login");
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await runAxe(page, "/login", failures);
+
+  // Verify show/hide password toggle works safely
+  const pwInput = page.getByLabel("Password", { exact: true });
+  await pwInput.fill("sample-pass-123");
+  await expect(pwInput).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(pwInput).toHaveAttribute("type", "text");
+
+  // 4. "Continue as guest" / "Try as Guest" opens Guest Communication Studio directly without login
+  await page.getByRole("link", { name: "Continue as guest" }).click();
+  await expect(page).toHaveURL(base + "/guest");
+  await expect(
+    page.getByRole("heading", { name: "Communication studio" }),
+  ).toBeVisible();
+  await expect(page.getByText(/You are using guest mode/)).toBeVisible();
+  await runAxe(page, "/guest", failures);
+
+  // Guest can compose, download message text, and clear temporary session without server records
+  await page.getByRole("button", { name: "• Dot" }).click();
+  await page.getByRole("button", { name: "Commit letter" }).click();
+  await expect(page.getByLabel("Decoded message")).toHaveValue("E");
+  const dlEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const dlFile = await dlEvent;
+  assert.equal(fs.readFileSync(await dlFile.path(), "utf8"), "E");
+
+  // Clear temporary guest session resets draft
+  await page.getByRole("button", { name: "Clear guest session" }).click();
+  await expect(page.getByLabel("Decoded message")).toHaveValue("");
+
+  // Guest cannot save privately or access /api/history or admin/caregiver routes
+  const meStatus = await page.evaluate(async () => (await fetch("/api/portal")).status);
+  assert.equal(meStatus, 401);
+  await page.goto(base + "/#Admin dashboard");
+  await expect(page.getByRole("heading", { name: "Page unavailable" })).toBeVisible();
+
+  // 5. Role-based redirection on Let's Start + Registered Data Persistence + Isolation
+  const createScript = `
+from blinkvaani.api import password_of
+from blinkvaani.storage import db
+with db() as c:
+    for email, name, role in [
+        ("ruser@example.test", "Reg User", "user"),
+        ("ruser2@example.test", "Other User", "user"),
+        ("rcare@example.test", "Reg Care", "caregiver"),
+        ("radmin@example.test", "Reg Admin", "admin"),
+    ]:
+        c.execute(
+            "INSERT INTO accounts(email,name,role,password,verified,prefs) VALUES(?,?,?,?,1,?)",
+            (email, name, role, password_of("role-test-password-1"), '{"dark":false}'),
+        )
+`;
+  const seed = execFileSync(python, ["-c", createScript], {
+    cwd: root,
+    env: { ...process.env, BLINKVAANI_DATA: temp },
+    encoding: "utf8",
+  });
+  void seed;
+
+  for (const [email, expectedHeading] of [
+    ["ruser@example.test", "Dashboard"],
+    ["rcare@example.test", "Caregiver dashboard"],
+    ["radmin@example.test", "Admin dashboard"],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const p = await ctx.newPage();
+    await p.goto(base + "/login");
+    await p.getByLabel("Email", { exact: true }).fill(email);
+    await p.getByLabel("Password", { exact: true }).fill("role-test-password-1");
+    await p.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(
+      p.getByRole("heading", { name: expectedHeading, exact: true }),
+    ).toBeVisible();
+
+    // Navigating back to `/` shows "Go to Dashboard →", clicking it goes directly to role dashboard
+    await p.goto(base + "/");
+    await p.getByRole("link", { name: "Go to Dashboard →" }).click();
+    await expect(
+      p.getByRole("heading", { name: expectedHeading, exact: true }),
+    ).toBeVisible();
+    await ctx.close();
+  }
+
+  // Persistence across logout & login + isolation between ruser and ruser2
+  const userCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  const up = await userCtx.newPage();
+  await up.goto(base + "/login");
+  await up.getByLabel("Email", { exact: true }).fill("ruser@example.test");
+  await up.getByLabel("Password", { exact: true }).fill("role-test-password-1");
+  await up.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(up.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await up.goto(base + "/#Live communication");
+  await up.getByRole("button", { name: "I need water", exact: true }).click();
+  await up.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(up.getByText("Saved to your private history.")).toBeVisible();
+  await up.getByRole("button", { name: "Sign out" }).click();
+  await expect(up.getByRole("heading", { name: "Your Eyes. Your Voice." })).toBeVisible();
+  await up.goto(base + "/login");
+  await up.getByLabel("Email", { exact: true }).fill("ruser@example.test");
+  await up.getByLabel("Password", { exact: true }).fill("role-test-password-1");
+  await up.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(up.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await up.goto(base + "/#History");
+  await expect(up.getByText("I need water", { exact: true })).toBeVisible();
+
+  await up.goto(base + "/#Profile");
+  const jsonExportDl = up.waitForEvent("download");
+  await up.getByRole("button", { name: "Export my account data (JSON)" }).click();
+  const jsonFile = await jsonExportDl;
+  const jsonPayload = JSON.parse(fs.readFileSync(await jsonFile.path(), "utf8"));
+  assert.equal(jsonPayload.account.email, "ruser@example.test");
+  assert.equal(jsonPayload.messages[0].body, "I need water");
+  await userCtx.close();
+
+  const otherCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  const op = await otherCtx.newPage();
+  await op.goto(base + "/login");
+  await op.getByLabel("Email", { exact: true }).fill("ruser2@example.test");
+  await op.getByLabel("Password", { exact: true }).fill("role-test-password-1");
+  await op.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(op.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await op.goto(base + "/#History");
+  await expect(op.getByText("I need water", { exact: true })).toHaveCount(0);
+  await otherCtx.close();
+
+  await page.close();
+  assert.deepEqual(consoleErrors, [], `Page JS errors: ${consoleErrors.join("; ")}`);
+  assert.deepEqual(failures, [], `Accessibility failures:\n${failures.join("\n")}`);
+  console.log(
+    "PASS: public 8-page site, Back/Forward nav, mobile width, team profiles, login UX, guest boundaries, persistence, isolation, role redirects and axe-core checks",
+  );
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await browser?.close();
+    if (server.exitCode === null) {
+      const exited = new Promise((r) => server.once("exit", r));
+      if (fs.existsSync(path.join(temp, "service.json"))) {
+        execFileSync(python, ["-m", "blinkvaani", "stop"], {
+          cwd: root,
+          env: { ...process.env, BLINKVAANI_DATA: temp },
+          windowsHide: true,
+        });
+      } else server.kill();
+      await exited;
+    }
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+  });

@@ -1,0 +1,12 @@
+.venv/
+.blinkvaani-env/
+runtime/
+node_modules/
+__pycache__/
+*.pyc
+.ruff_cache/
+BlinkSpeak-AI-Final-Year-Project/
+*.zip
+shape_predictor_68_face_landmarks.dat
+playwright-report/
+test-results/
