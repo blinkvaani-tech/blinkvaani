@@ -62,45 +62,32 @@ PUBLIC_PAGES: tuple[PageMeta, ...] = (
         title="Features | BlinkVaani AI",
         description=(
             "Explore BlinkVaani AI capabilities: Eye-to-Text, Eye-to-Voice, ML classification, "
-            "calibration profiles, word prediction, caregiver collaboration, and guest mode."
+            "calibration profiles, word prediction, and caregiver support."
         ),
         heading="Features and Capabilities",
         summary=(
-            "Compare guest demonstration tools and registered workspace features across live communication, "
-            "personal calibration, multilingual speech, caregiver messaging, and system administration."
+            "Explore assistive communication tools across live eye-blink decoding, "
+            "personal timing calibration, multilingual speech, caregiver messaging, and portal administration."
         ),
     ),
     PageMeta(
         path="/how-it-works",
         title="How It Works | BlinkVaani AI",
         description=(
-            "Step-by-step technical pipeline for BlinkVaani AI: Dlib 68 facial landmarks, "
+            "Interactive pipeline architecture of BlinkVaani AI: Dlib 68 facial landmarks, "
             "Eye Aspect Ratio calculation, blink classification, Morse decoding, and control scanning."
         ),
         heading="How BlinkVaani Works",
         summary=(
-            "From webcam capture to spoken words in four stages: Detect 68 facial landmarks, compute bilateral "
-            "Eye Aspect Ratio (EAR), classify deliberate blinks vs natural blinks, and decode Morse symbols."
-        ),
-    ),
-    PageMeta(
-        path="/research",
-        title="Research & Technology | BlinkVaani AI",
-        description=(
-            "Examine BlinkVaani AI machine learning models, participant-grouped evaluation, "
-            "11 extracted blink features, field trial metrics, and system architecture."
-        ),
-        heading="Research & Technology",
-        summary=(
-            "Evaluate six classifier families against personal timing rules using participant-separated "
-            "GroupShuffleSplit and GroupKFold validation alongside controlled Phrase and Idle field trials."
+            "From webcam capture to spoken words in an interactive four-stage pipeline: Facial Landmark Alignment, "
+            "EAR & Quality Checks, Blink Classifier & Morse Decoder, and Voice & Caregiver Output."
         ),
     ),
     PageMeta(
         path="/team",
         title="Our Team | BlinkVaani AI",
         description=(
-            "Meet the BlinkVaani AI project team — Bengare Bhagyashree, Chavan Bhumika, and Jadhav Trupti — "
+            "Meet the BlinkVaani AI project team — Chavan Bhumika, Jadhav Trupti, and Bengare Bhagyashree — "
             "guided by Prof. Dhumal S.N. at SPCOET, Someshwarnagar, Baramati."
         ),
         heading="Meet Our Team",
@@ -299,7 +286,7 @@ def render_page_html(page: PageMeta) -> str:
         f"{ld_blocks}"
         "  </head>\n"
         "  <body>\n"
-        f'    <main id="root" data-initial-path="{esc(page.path)}">{noscript_fallback}</main>\n'
+        f'    <div id="root" data-initial-path="{esc(page.path)}">{noscript_fallback}</div>\n'
         '    <script src="/app.js" defer></script>\n'
         "  </body>\n"
         "</html>\n"

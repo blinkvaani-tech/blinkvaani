@@ -1,6 +1,6 @@
 export type TeamMember = {
   id: string;
-  assetKey: "bhagyashree" | "bhumika" | "trupti";
+  assetKey: "bhumika" | "trupti" | "bhagyashree";
   name: string;
   initials: string;
   role: string;
@@ -22,6 +22,7 @@ export type ProjectGuide = {
   designation: string;
   department: string;
   college: string;
+  university: string;
   photo: string;
   bio?: string;
   github?: string;
@@ -35,6 +36,7 @@ export const ACADEMIC_INFO = {
   academicTitle: "Decoding of Morse Code from Eye Blinks Using Machine Learning",
   university: "Savitribai Phule Pune University",
   department: "Department of Computer Engineering",
+  degreeProgram: "B.E. Computer Engineering",
   academicYear: "2026–2027",
   college: "Sharadchandra Pawar College of Engineering and Technology",
   collegeLocation: "Someshwarnagar, Baramati",
@@ -44,22 +46,10 @@ export const ACADEMIC_INFO = {
 
 /**
  * Centralized team profile configuration.
- * Update member biographies, approved responsibilities, skills, or optional links here
- * without modifying UI components. Place images under assets/team/*.webp.
+ * Order: Chavan Bhumika -> Jadhav Trupti -> Bengare Bhagyashree.
+ * Place approved photos under assets/team/*.webp and assets/college-logo.webp.
  */
 export const TEAM_MEMBERS: TeamMember[] = [
-  {
-    id: "bhagyashree",
-    assetKey: "bhagyashree",
-    name: "Bengare Bhagyashree",
-    initials: "BB",
-    role: "Project Team Member",
-    department: "Computer Engineering",
-    academicYear: "2026–2027",
-    photo: "/assets/team/bhagyashree.webp",
-    responsibilities: [],
-    skills: [],
-  },
   {
     id: "bhumika",
     assetKey: "bhumika",
@@ -84,6 +74,18 @@ export const TEAM_MEMBERS: TeamMember[] = [
     responsibilities: [],
     skills: [],
   },
+  {
+    id: "bhagyashree",
+    assetKey: "bhagyashree",
+    name: "Bengare Bhagyashree",
+    initials: "BB",
+    role: "Project Team Member",
+    department: "Computer Engineering",
+    academicYear: "2026–2027",
+    photo: "/assets/team/bhagyashree.webp",
+    responsibilities: [],
+    skills: [],
+  },
 ];
 
 export const PROJECT_GUIDE: ProjectGuide = {
@@ -93,5 +95,6 @@ export const PROJECT_GUIDE: ProjectGuide = {
   designation: "Project Guide",
   department: "Department of Computer Engineering",
   college: "Sharadchandra Pawar College of Engineering and Technology",
+  university: "Savitribai Phule Pune University",
   photo: "/assets/team/project-guide.webp",
 };

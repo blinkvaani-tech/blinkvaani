@@ -78,13 +78,24 @@ async function main() {
   await page.getByRole("button", { name: "Commit letter" }).click();
   await expect(page.getByLabel("Decoded output")).toHaveValue("I");
 
-  // 2. All 8 Public Routes & Browser Back/Forward + Accessibility + Mobile layout
+  // Verify single dynamic theme toggle cycles Light -> Dark -> High Contrast -> Light
+  const themeBtn = page.getByRole("button", { name: /Switch theme mode/ });
+  await expect(themeBtn).toContainText("Light");
+  await themeBtn.click();
+  await expect(themeBtn).toContainText("Dark");
+  await expect(page.locator(".site")).toHaveClass(/dark/);
+  await themeBtn.click();
+  await expect(themeBtn).toContainText("High Contrast");
+  await expect(page.locator(".site")).toHaveClass(/contrast/);
+  await themeBtn.click();
+  await expect(themeBtn).toContainText("Light");
+
+  // 2. All 7 Public Routes & Browser Back/Forward + Accessibility + Mobile layout
   const publicRoutes = [
     ["/", "Your Eyes. Your Voice."],
     ["/about", /Decoding of Morse Code/],
-    ["/features", /Assistive & AI Capabilities/],
+    ["/features", /Capabilities Designed Around Usability/],
     ["/how-it-works", "How BlinkVaani Works"],
-    ["/research", /Machine Learning & Field Trial Framework/],
     ["/team", /Our Team & Guidance/],
     ["/contact", "Get in Touch"],
     ["/privacy", /Data Protection, Consent/],
@@ -95,6 +106,29 @@ async function main() {
     await expect(page.locator("h1").first()).toContainText(headingMatch);
     await runAxe(page, routePath, failures);
   }
+
+  // Verify Features removed Guest vs Registered comparison matrix and filters dynamically
+  await page.goto(base + "/features");
+  await expect(page.getByText("Guest vs Registered User Access")).toHaveCount(0);
+  await page.getByRole("tab", { name: "AI & Vision" }).click();
+  await expect(page.getByRole("heading", { name: "Adaptive ML Blink Classifier" })).toBeVisible();
+
+  // Verify How It Works interactive pipeline stages
+  await page.goto(base + "/how-it-works");
+  await expect(page.getByRole("heading", { name: /Webcam Capture & 68-Point Facial Landmarks/ })).toBeVisible();
+  await page.getByRole("button", { name: "Next Stage →" }).click();
+  await expect(page.getByRole("heading", { name: /Eye Aspect Ratio & Tracking Quality Validation/ })).toBeVisible();
+
+  // Verify Team order: Chavan Bhumika -> Jadhav Trupti -> Bengare Bhagyashree, plus Guide, Academic & Guest sections
+  await page.goto(base + "/team");
+  const teamText = await page.locator("main").innerText();
+  const posBhumika = teamText.indexOf("Chavan Bhumika");
+  const posTrupti = teamText.indexOf("Jadhav Trupti");
+  const posBhagyashree = teamText.indexOf("Bengare Bhagyashree");
+  assert.ok(posBhumika > -1 && posTrupti > posBhumika && posBhagyashree > posTrupti, "Team order mismatch");
+  await expect(page.getByText("Project Guide & Mentor")).toBeVisible();
+  await expect(page.getByText("Academic Details", { exact: true })).toBeVisible();
+  await expect(page.getByText("Guest Access Details", { exact: true })).toBeVisible();
 
   // Click through nav links and verify Back/Forward navigation
   await page.goto(base + "/");
@@ -249,7 +283,7 @@ with db() as c:
   assert.deepEqual(consoleErrors, [], `Page JS errors: ${consoleErrors.join("; ")}`);
   assert.deepEqual(failures, [], `Accessibility failures:\n${failures.join("\n")}`);
   console.log(
-    "PASS: public 8-page site, Back/Forward nav, mobile width, team profiles, login UX, guest boundaries, persistence, isolation, role redirects and axe-core checks",
+    "PASS: public 7-page site, Back/Forward nav, single dynamic theme switcher, features filter, pipeline flow, team order, mobile width, login UX, guest boundaries, persistence, isolation, role redirects and axe-core checks",
   );
 }
 

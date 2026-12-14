@@ -40,7 +40,6 @@ class PublicWebAndHostingTests(unittest.TestCase):
             ("/about", "About Project | BlinkVaani AI"),
             ("/features", "Features | BlinkVaani AI"),
             ("/how-it-works", "How It Works | BlinkVaani AI"),
-            ("/research", "Research & Technology | BlinkVaani AI"),
             ("/team", "Our Team | BlinkVaani AI"),
             ("/contact", "Contact | BlinkVaani AI"),
             ("/privacy", "Privacy & Terms | BlinkVaani AI"),
@@ -58,7 +57,8 @@ class PublicWebAndHostingTests(unittest.TestCase):
             self.assertIn("<noscript>", body)
             self.assertIn("Your Eyes. Your Voice." if path == "/" else "BlinkVaani", body)
             seen_titles.add(expected_title)
-        self.assertEqual(len(seen_titles), 8)
+        self.assertEqual(len(seen_titles), 7)
+        self.assertEqual(self.client.get("/research").status_code, 404)
 
         home = self.client.get("/").text
         self.assertIn('"@type": "Organization"', home)
@@ -89,7 +89,6 @@ class PublicWebAndHostingTests(unittest.TestCase):
                 "https://blinkvaani.in/about",
                 "https://blinkvaani.in/features",
                 "https://blinkvaani.in/how-it-works",
-                "https://blinkvaani.in/research",
                 "https://blinkvaani.in/team",
                 "https://blinkvaani.in/contact",
                 "https://blinkvaani.in/privacy",

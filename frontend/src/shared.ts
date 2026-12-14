@@ -237,7 +237,6 @@ export const PATH_TO_PAGE: Record<string, string> = {
   "/about": "About",
   "/features": "Features",
   "/how-it-works": "How it works",
-  "/research": "Research",
   "/team": "Team",
   "/contact": "Contact",
   "/privacy": "Privacy",
