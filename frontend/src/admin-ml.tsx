@@ -52,7 +52,7 @@ function Datasets({library, refresh}: PanelProps) {
   return <>
     <form className="card form" onSubmit={submit}>
       <h2>Import a feature CSV</h2>
-      <p>Use an export from <a href="#Collect blink data">Collect blink data</a>. Keep a consistent anonymous code for each participant across files.</p>
+      <p>Use an export from <a href="#Collect blink data">Collect blink data</a>. Keep a consistent anonymous code for each participant across files. CSVs under 2 MB persist automatically in the configured database (SQLite or Neon PostgreSQL).</p>
       <label>Dataset name<input required maxLength={100} value={name} onChange={e => setName(e.target.value)}/></label>
       <label>Feature CSV<input type="file" required accept=".csv,text/csv" onChange={e => setFile(e.target.files?.[0] || null)}/></label>
       <label><input type="checkbox" checked={consent} required onChange={e=>setConsent(e.target.checked)}/> I have authorization to import these participant measurements for training.</label>
@@ -106,7 +106,7 @@ function Training({library, refresh}: PanelProps) {
       {[10,20,30].map(n=><option key={n} value={n}>{100-n}% / {n}%</option>)}
     </select></label>
     {hasEnsemble && <label>Number of estimators<input required type="number" min={1} max={500} step={1} value={estimators || ""} onChange={e=>setEstimators(Number(e.target.value))} disabled={busy}/></label>}
-    <p>Training requires natural, short and long examples and enough participants to hold out each evaluation group. Review the resulting metrics before activation.</p>
+    <p>Training requires natural, short and long examples and enough participants to hold out each evaluation group. Review the resulting metrics before activation. Portable models (&le; 1.5 MB) persist in PostgreSQL on cloud deployments; for heavy experiments, run <code>notebooks/05_Model_Training.ipynb</code>–<code>08</code> locally or on Kaggle.</p>
     <div className="buttons"><button className="primary" disabled={busy || library.training || !selected.length}>Train and evaluate</button>
       <button type="button" onClick={copy}>Copy configuration</button>
       {library.training && !busy && <button type="button" onClick={refresh}>Check running training</button>}</div>

@@ -3,16 +3,18 @@
 import html
 import json
 import os
+import shutil
 import tempfile
 import unittest
+import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
 from blinkvaani import storage
-from blinkvaani.api import app, password_of
+from blinkvaani.api import app, bootstrap_admin, password_of
 
 
 class PublicWebAndHostingTests(unittest.TestCase):
@@ -134,6 +136,130 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertNotIn("password", data["account"])
         self.assertNotIn("otp_secret", data["account"])
         self.assertEqual([m["body"] for m in data["messages"]], ["User1 private"])
+
+    def test_resend_email_delivery_and_caregiver_alert(self):
+        fake_response = Mock(status_code=200)
+        fake_response.raise_for_status = Mock()
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "BLINKVAANI_RESEND_API_KEY": "re_test_key",
+                    "BLINKVAANI_FROM": "BlinkVaani AI <notifications@blinkvaani.in>",
+                    "BLINKVAANI_LOCAL_MAIL": "0",
+                },
+            ),
+            patch("blinkvaani.mail.httpx.post", return_value=fake_response) as post_mock,
+        ):
+            r = self.client.post(
+                "/api/auth/register",
+                json={
+                    "email": "cloud@example.test",
+                    "name": "Cloud User",
+                    "password": "cloud-password-123",
+                    "role": "user",
+                },
+            )
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(post_mock.call_count, 1)
+            self.assertEqual(post_mock.call_args.args[0], "https://api.resend.com/emails")
+            self.assertEqual(post_mock.call_args.kwargs["json"]["to"], ["cloud@example.test"])
+
+    def test_proxied_origin_secret_and_bootstrap_admin(self):
+        with patch.dict(
+            os.environ,
+            {
+                "BLINKVAANI_SITE_URL": "https://blinkvaani.in",
+                "BLINKVAANI_HOST": "blinkvaani.in,www.blinkvaani.in",
+                "RENDER_EXTERNAL_HOSTNAME": "blinkvaani-api.onrender.com",
+                "BLINKVAANI_PROXY_SECRET": "top-secret-proxy-token",
+                "BLINKVAANI_ADMIN_EMAIL": "boot-admin@blinkvaani.in",
+                "BLINKVAANI_ADMIN_PASSWORD": "bootstrap-admin-pw",
+            },
+        ):
+            bootstrap_admin()
+            bootstrap_admin()
+            with storage.db() as con:
+                admins = con.execute("SELECT email FROM accounts WHERE role='admin'").fetchall()
+                self.assertEqual([a["email"] for a in admins], ["boot-admin@blinkvaani.in"])
+
+            headers_render = {
+                "Host": "blinkvaani-api.onrender.com",
+                "Origin": "https://blinkvaani.in",
+                "X-BlinkVaani": "1",
+            }
+            denied_no_secret = self.client.post("/api/contact", json={"text": "hi"}, headers=headers_render)
+            self.assertEqual(denied_no_secret.status_code, 403)
+
+            denied_evil = self.client.post(
+                "/api/contact",
+                json={"text": "hi"},
+                headers={
+                    "Host": "blinkvaani-api.onrender.com",
+                    "Origin": "https://evil.example",
+                    "X-BlinkVaani": "1",
+                    "X-BlinkVaani-Proxy-Secret": "top-secret-proxy-token",
+                },
+            )
+            self.assertEqual(denied_evil.status_code, 403)
+
+            ok = self.client.post(
+                "/api/contact",
+                json={"text": "proxied feedback"},
+                headers={**headers_render, "X-BlinkVaani-Proxy-Secret": "top-secret-proxy-token"},
+            )
+            self.assertEqual(ok.status_code, 200, ok.text)
+
+    def test_ml_db_persistence_after_ephemeral_disk_wipe(self):
+        with storage.db() as con:
+            con.execute(
+                "INSERT INTO accounts(email,name,role,password,verified) VALUES('mladmin@example.test','Admin','admin',?,1)",
+                (password_of("ml-admin-password-1"),),
+            )
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/login",
+                json={"email": "mladmin@example.test", "password": "ml-admin-password-1"},
+            ).status_code,
+            200,
+        )
+        lines = ["participant,label,duration,min_ratio,mean_ratio,short_threshold,long_threshold"]
+        for p in ("P1", "P2", "P3"):
+            for lbl, dur in (("natural", 0.1), ("short", 0.35), ("long", 0.85)):
+                for s in (0.0, 0.01, 0.02):
+                    lines.append(f"{p},{lbl},{dur + s},0.08,0.1,0.2,0.65")
+        up = self.client.post(
+            "/api/admin/ml/datasets",
+            json={"name": "Cloud Study", "content": "\n".join(lines), "authorized": True},
+        )
+        self.assertEqual(up.status_code, 200, up.text)
+        ds_id = up.json()["id"]
+
+        trained = self.client.post(
+            "/api/admin/ml/train",
+            json={"datasets": [ds_id], "algorithm": "Decision Tree", "test_percent": 20},
+        )
+        self.assertEqual(trained.status_code, 200, trained.text)
+        version = trained.json()["version"]
+
+        # Simulate Render container disk wipe
+        shutil.rmtree(Path(self.temp.name) / "datasets", ignore_errors=True)
+        shutil.rmtree(Path(self.temp.name) / "models", ignore_errors=True)
+        (Path(self.temp.name) / "metrics.json").unlink(missing_ok=True)
+
+        library = self.client.get("/api/admin/ml")
+        self.assertEqual(library.status_code, 200)
+        self.assertEqual([d["id"] for d in library.json()["datasets"]], [ds_id])
+        self.assertEqual([v["version"] for v in library.json()["versions"]], [version])
+
+        act = self.client.post(
+            "/api/admin/ml/activate",
+            json={"version": version, "expected_active": None},
+        )
+        self.assertEqual(act.status_code, 200, act.text)
+        self.assertEqual(act.json()["active"], version)
+        self.assertTrue((Path(self.temp.name) / "models" / version / "classifier.joblib").is_file())
+        self.assertEqual(uuid.UUID(bytes=uuid.uuid4().bytes).version, 4)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import {
   StudioProps,
   words,
 } from "./shared";
+import { startBrowserMediaPipeCamera } from "./browser-vision";
 import { complete, predict, sentences, translatePhrase } from "./language";
 import { TrialPanel, useTrial } from "./trials";
 import { label } from "./ui-language";
@@ -24,11 +25,11 @@ type EventData = {
 type Frame = {
   quality?: string;
   warning?: string;
-  fps?: number;
+  fps?: number | null;
   blink_count?: number;
-  blink_rate?: number;
-  left?: number;
-  right?: number;
+  blink_rate?: number | null;
+  left?: number | null;
+  right?: number | null;
   classifier?: string;
   eye: number | null;
   closed: boolean;
@@ -78,6 +79,11 @@ export function Studio({
     training = page === "Collect blink data",
     practice = page === "Practice";
   const hostedRemote = isHostedRemote();
+  const [cameraEngine, setCameraEngine] = useState<"local" | "browser">(() =>
+    hostedRemote ? "browser" : "local",
+  );
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const browserStopRef = useRef<(() => void) | null>(null);
   const isGuestDraftPage =
     !portal && (page === "Live demo" || page === "Virtual keyboard");
   const [cal, setCal] = useState<Cal>({ ...defaults, ...prefs.calibration });
@@ -196,18 +202,43 @@ export function Studio({
     const s = socket.current;
     socket.current = null;
     if (s && s.readyState < 2) s.close();
+    const stopBrowser = browserStopRef.current;
+    browserStopRef.current = null;
+    if (stopBrowser) stopBrowser();
     setActive(false);
     setPreview("");
     setEye(null);
     setStatus("Camera off");
     timing.current = { symbolAt: 0, wordAt: 0 };
   }
-  function start() {
-    if (socket.current) return;
-    if (hostedRemote) {
-      setStatus(
-        "Hosted mode: Webcam tracking runs locally via start_project.bat (http://127.0.0.1:8765). Use Dot, Dash, or Keyboard here.",
-      );
+  async function start() {
+    if (socket.current || browserStopRef.current) return;
+    if (cameraEngine === "browser" || hostedRemote) {
+      if (!videoRef.current) return;
+      setStatus("Requesting browser camera…");
+      setActive(true);
+      try {
+        const stopFn = await startBrowserMediaPipeCamera({
+          videoElement: videoRef.current,
+          calibration: cal,
+          resolution: prefs.resolution || 640,
+          useModelRequested: !training && !calibrating && prefs.model === true,
+          onFrame: (bf) => {
+            process.current({ ...bf, preview: "" });
+          },
+          onError: (message) => {
+            close();
+            setStatus(message);
+          },
+        });
+        browserStopRef.current = stopFn;
+      } catch (err) {
+        close();
+        setStatus(
+          (err as Error).message ||
+            "Browser camera permission denied or unavailable.",
+        );
+      }
       return;
     }
     const s = new WebSocket(
@@ -259,6 +290,9 @@ export function Studio({
       const s = socket.current;
       socket.current = null;
       s?.close();
+      const stopBrowser = browserStopRef.current;
+      browserStopRef.current = null;
+      stopBrowser?.();
     };
   }, []);
   const [keyboard, setKeyboard] = useState(page === "Virtual keyboard");
@@ -729,19 +763,35 @@ export function Studio({
             <span className="status">{active ? "● Live" : "○ Offline"}</span>
           </div>
           <div className="view">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              aria-label="Browser camera preview"
+              style={{
+                display:
+                  (cameraEngine === "browser" || hostedRemote) && active
+                    ? "block"
+                    : "none",
+                width: "100%",
+                height: "100%",
+                objectFit: "contain",
+                transform: "scaleX(-1)",
+              }}
+            />
             {preview ? (
               <img
                 alt="Local camera preview"
                 src={"data:image/jpeg;base64," + preview}
               />
-            ) : (
+            ) : !(cameraEngine === "browser" || hostedRemote) || !active ? (
               <div className="eyeicon" role="img" aria-label="Camera preview">
                 <svg viewBox="0 0 112 60" aria-hidden="true">
                   <path d="M5 30 Q56 -22 107 30 Q56 82 5 30Z" />
                   <circle cx="56" cy="30" r="14" />
                 </svg>
               </div>
-            )}
+            ) : null}
           </div>
           <p role="status">
             {t(status)}
@@ -786,19 +836,34 @@ export function Studio({
               {signal.warning && <p>{signal.warning}</p>}
             </>
           )}
+          {!hostedRemote && (
+            <label>
+              Vision engine
+              <select
+                disabled={active}
+                value={cameraEngine}
+                onChange={(e) =>
+                  setCameraEngine(e.target.value as "local" | "browser")
+                }
+              >
+                <option value="local">Desktop Dlib + OpenCV (Localhost)</option>
+                <option value="browser">Browser MediaPipe (Webcam API)</option>
+              </select>
+            </label>
+          )}
           <button
             className="primary"
-            disabled={hostedRemote && !active}
-            onClick={() => (socket.current ? close() : start())}
+            onClick={() =>
+              socket.current || browserStopRef.current ? close() : void start()
+            }
           >
             {t(active ? "Stop camera" : "Start camera")}
           </button>
-          {hostedRemote ? (
+          {hostedRemote || cameraEngine === "browser" ? (
             <p className="muted">
-              Remote webcam disabled on hosted domain for security. Use Manual
-              Morse / Virtual Keyboard here, or open{" "}
-              <strong>http://127.0.0.1:8765</strong> via{" "}
-              <code>start_project.bat</code> for local Dlib webcam detection.
+              Browser MediaPipe processes webcam landmarks locally in this
+              browser; video stays on your device. Uses calibrated browser
+              timing rules (desktop Dlib models require independent validation).
             </p>
           ) : (
             <p className="muted">

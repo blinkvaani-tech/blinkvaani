@@ -23,7 +23,7 @@ class Configuration(BaseModel):
     default_language: Literal["en-US", "hi-IN", "mr-IN"] = "en-US"
     languages: list[Literal["en-US", "hi-IN", "mr-IN"]] = Field(default_factory=lambda: list(LANGUAGES), min_length=1, max_length=3)
     maintenance: bool = False
-    mail_mode: Literal["automatic", "smtp", "local"] = "automatic"
+    mail_mode: Literal["automatic", "resend", "smtp", "local"] = "automatic"
     caregiver_mail: bool = True
     audit_days: Literal[0, 30, 90, 365] = 0
 
@@ -44,7 +44,9 @@ def config(con):
 
 
 def relay_ready():
-    return bool(os.getenv("BLINKVAANI_SMTP") and os.getenv("BLINKVAANI_FROM"))
+    from .mail import relay_ready as mail_relay_ready
+
+    return mail_relay_ready()
 
 
 def public_options(con):
@@ -57,26 +59,42 @@ def public_options(con):
 @router.get("/settings")
 def settings(req: Request):
     from .api import user
+    from .mail import resend_ready, smtp_ready
+
+    hosted = any(
+        os.getenv(k)
+        for k in ("BLINKVAANI_HOST", "RENDER_EXTERNAL_HOSTNAME", "KOYEB_PUBLIC_DOMAIN", "SPACE_HOST")
+    )
     with storage.db() as con:
         user(req, con, "admin")
         return {**config(con).model_dump(), **public_options(con),
                 "smtp_ready": relay_ready(),
+                "resend_ready": resend_ready(),
+                "smtp_relay_ready": smtp_ready(),
                 "smtp_host": os.getenv("BLINKVAANI_SMTP", ""),
                 "smtp_sender": os.getenv("BLINKVAANI_FROM", ""),
-                "local_mail_available": os.getenv("BLINKVAANI_LOCAL_MAIL") == "1" and not os.getenv("BLINKVAANI_HOST")}
+                "local_mail_available": os.getenv("BLINKVAANI_LOCAL_MAIL") == "1" and not hosted}
 
 
 @router.post("/settings")
 def update(body: Update, req: Request):
     from .api import user
+    from .mail import resend_ready, smtp_ready
+
+    hosted = any(
+        os.getenv(k)
+        for k in ("BLINKVAANI_HOST", "RENDER_EXTERNAL_HOSTNAME", "KOYEB_PUBLIC_DOMAIN", "SPACE_HOST")
+    )
     with storage.db() as con:
         con.execute("BEGIN IMMEDIATE")
         actor = user(req, con, "admin")
         if body.default_language not in body.languages or len(body.languages) != len(set(body.languages)):
             raise HTTPException(422, "Enable the default language and choose each language once.")
-        if body.mail_mode == "smtp" and not relay_ready():
+        if body.mail_mode == "resend" and not resend_ready():
+            raise HTTPException(422, "Configure Resend API key and sender on the server first.")
+        if body.mail_mode == "smtp" and not smtp_ready():
             raise HTTPException(422, "Configure the SMTP relay and sender on the server first.")
-        if body.mail_mode == "local" and (os.getenv("BLINKVAANI_HOST") or os.getenv("BLINKVAANI_LOCAL_MAIL") != "1"):
+        if body.mail_mode == "local" and (hosted or os.getenv("BLINKVAANI_LOCAL_MAIL") != "1"):
             raise HTTPException(422, "Terminal mail is available only in a local demonstration.")
         values = {CONFIG_KEY: json.dumps(body.model_dump(exclude={"announcement"})),
                   "announcement": body.announcement.strip()}

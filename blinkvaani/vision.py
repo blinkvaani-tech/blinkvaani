@@ -52,12 +52,19 @@ class Camera:
         manifest = storage.DATA / "metrics.json"
         if use_model:
             try:
+                if not manifest.exists():
+                    from .admin_ml import active_version
+
+                    active_version()
                 deployment = json.loads(manifest.read_text(encoding="utf8")) if manifest.exists() else {}
                 if deployment.get("mode") != "rules":
                     import joblib
 
                     version = deployment.get("version")
                     if version:
+                        from .admin_ml import hydrate_model
+
+                        hydrate_model(version)
                         path = storage.DATA / "models" / version / "classifier.joblib"
                     model = joblib.load(path)
                     if not hasattr(model, "predict_proba"):

@@ -279,6 +279,25 @@ with db() as c:
   await expect(op.getByText("I need water", { exact: true })).toHaveCount(0);
   await otherCtx.close();
 
+  // Cold-start backend tolerance: Guest /guest stays usable even when /api/info returns 503 waking
+  const wakeCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  const wp = await wakeCtx.newPage();
+  await wp.route("**/api/info", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Cloud backend is starting up (503).", waking: true }),
+    }),
+  );
+  await wp.goto(base + "/guest");
+  await expect(wp.getByText(/Cloud backend is waking up from free-tier standby/)).toBeVisible();
+  for (let i = 0; i < 4; i++) {
+    await wp.getByRole("button", { name: "• Dot" }).click();
+  }
+  await wp.getByRole("button", { name: "Commit letter" }).click();
+  await expect(wp.getByLabel("Decoded message")).toHaveValue("H");
+  await wakeCtx.close();
+
   await page.close();
   assert.deepEqual(consoleErrors, [], `Page JS errors: ${consoleErrors.join("; ")}`);
   assert.deepEqual(failures, [], `Accessibility failures:\n${failures.join("\n")}`);

@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: blinkvaani-api
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: pip install -r cloud-requirements.txt
+    startCommand: uvicorn blinkvaani.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.3"
+      - key: BLINKVAANI_SITE_URL
+        value: "https://blinkvaani.in"
+      - key: BLINKVAANI_HOST
+        value: "blinkvaani.in,www.blinkvaani.in"
+      - key: BLINKVAANI_POSTGRES_URL
+        sync: false
+      - key: BLINKVAANI_RESEND_API_KEY
+        sync: false
+      - key: BLINKVAANI_FROM
+        value: "BlinkVaani AI <notifications@blinkvaani.in>"
+      - key: BLINKVAANI_PROXY_SECRET
+        generateValue: true
+      - key: BLINKVAANI_ADMIN_EMAIL
+        sync: false
+      - key: BLINKVAANI_ADMIN_PASSWORD
+        sync: false

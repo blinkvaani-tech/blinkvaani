@@ -2,7 +2,9 @@ import React, { FormEvent, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   api,
+  BackendStatus,
   currentPage,
+  FALLBACK_MORSE,
   go,
   isGuestPath,
   Portal,
@@ -209,7 +211,8 @@ function App() {
       return {};
     }
   });
-  const [morse, setMorse] = useState<Record<string, string>>({}),
+  const [morse, setMorse] = useState<Record<string, string>>(FALLBACK_MORSE),
+    [backendStatus, setBackendStatus] = useState<BackendStatus>("connecting"),
     [teamAssets, setTeamAssets] = useState<TeamAssetMap>({}),
     [announcement, setAnnouncement] = useState(""),
     [maintenance, setMaintenance] = useState(false),
@@ -224,7 +227,7 @@ function App() {
   async function loadInfo() {
     try {
       const d = await api("info");
-      setMorse(d.morse || {});
+      if (d.morse) setMorse(d.morse);
       setTeamAssets(d.team_assets || {});
       setAnnouncement(d.announcement || "");
       setMaintenance(Boolean(d.maintenance));
@@ -232,8 +235,14 @@ function App() {
       if (Array.isArray(d.languages) && d.languages.length) {
         setEnabledLanguages(d.languages);
       }
+      setBackendStatus("online");
     } catch (e) {
-      notice((e as Error).message);
+      const message = (e as Error).message || "";
+      setBackendStatus(
+        message.includes("503") || message.includes("starting up")
+          ? "waking"
+          : "offline",
+      );
     }
   }
 
@@ -241,9 +250,16 @@ function App() {
     try {
       const p = await api("portal");
       setPortal(p);
+      setBackendStatus("online");
     } catch (e) {
-      if ((e as Error).message === "Sign in to continue.") setPortal(null);
-      else notice((e as Error).message);
+      const message = (e as Error).message || "";
+      if (message === "Sign in to continue.") setPortal(null);
+      else if (message.includes("503") || message.includes("starting up")) {
+        setPortal(null);
+        setBackendStatus("waking");
+      } else {
+        notice(message);
+      }
     }
   }
 
@@ -356,6 +372,17 @@ function App() {
             savePrefs={savePrefs}
           />
           <main id="main-content" className="pub-main">
+            {backendStatus === "waking" && (
+              <div className="guest-banner" role="status">
+                <span>
+                  Cloud backend is waking up from free-tier standby (can take up
+                  to 50s). Guest communication tools remain ready locally.
+                </span>
+                <button type="button" onClick={() => void loadInfo()}>
+                  Retry backend
+                </button>
+              </div>
+            )}
             {maintenance && (
               <p className="banner" role="status">
                 Maintenance mode is active. New registrations, contact feedback,
@@ -588,6 +615,17 @@ function App() {
             </div>
           </header>
           <article id="main-content">
+            {backendStatus === "waking" && (
+              <div className="guest-banner" role="status">
+                <span>
+                  Cloud backend is waking up from free-tier standby (can take up
+                  to 50s). Guest tools and browser communication remain active.
+                </span>
+                <button type="button" onClick={() => void loadInfo()}>
+                  Retry backend
+                </button>
+              </div>
+            )}
             {maintenance && (
               <p className="banner" role="status">
                 Maintenance mode is active. New registrations, contact feedback,

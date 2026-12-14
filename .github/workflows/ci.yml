@@ -1,0 +1,66 @@
+name: BlinkVaani AI Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: blinkvaani
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: blink_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install cloud backend dependencies & ruff
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r cloud-requirements.txt ruff
+      - name: Lint Python modules & tests
+        run: ruff check blinkvaani tests scripts
+      - name: Run Python test suite (excluding desktop-only dlib landmark image crop test)
+        env:
+          BLINKVAANI_TEST_POSTGRES_URL: postgresql://blinkvaani:ci_test_password@127.0.0.1:5432/blink_test_ci
+        run: |
+          python -m unittest tests.test_public_web tests.test_admin tests.test_release tests.test_research tests.test_google_login tests.test_service_launcher tests.test_vision_metrics tests.test_postgres -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install frontend dependencies & check build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run check
+          npm run build
+      - name: Verify Cloudflare Pages build artifacts
+        run: |
+          test -f frontend/public/app.js
+          test -f frontend/public/index.html
+          test -f frontend/public/about/index.html
+          test -f frontend/public/team/index.html
+          test -f frontend/public/guest/index.html
+          test -f frontend/public/robots.txt
+          test -f frontend/public/sitemap.xml
+          test -f frontend/public/_headers
+          test -f frontend/public/mediapipe/wasm/vision_wasm_internal.wasm

@@ -2,10 +2,11 @@
   "name": "blinkvaani-ui",
   "private": true,
   "scripts": {
-    "build": "esbuild src/app.tsx --bundle --minify --outfile=public/app.js",
+    "build": "esbuild src/app.tsx --bundle --minify --outfile=public/app.js && node scripts/build-pages.cjs",
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

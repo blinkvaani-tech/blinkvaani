@@ -12,8 +12,9 @@ NAME = "BlinkVaani-AI-Final-Year-Project"
 def files():
     selected = set()
     for pattern in (
-        "*.bat", "*requirements.txt", "README.md", "BLINKVAANI.md", "main.py",
-        "test_model.py", "environment.yml", "BlinkVaani_Study.ipynb", ".gitignore",
+        "*.bat", "*requirements.txt", "README.md", "BLINKVAANI.md", "DEPLOYMENT.md",
+        "SECURITY.md", "render.yaml", "Dockerfile", ".dockerignore", ".env.example",
+        "main.py", "test_model.py", "environment.yml", "BlinkVaani_Study.ipynb", ".gitignore",
     ):
         selected.update(ROOT.glob(pattern))
 
@@ -21,18 +22,25 @@ def files():
         "blinkvaani": {".py", ".sql"},
         "tests": {".py"},
         "frontend/src": {".ts", ".tsx"},
+        "frontend/functions": {".ts"},
+        "frontend/scripts": {".cjs"},
         "frontend/tests": {".cjs"},
-        "frontend/public": {".html", ".css", ".js", ".svg"},
         "assets": {".webp", ".png", ".jpg", ".svg", ".md", ".gitkeep"},
         "notebooks": {".ipynb"},
+        ".github/workflows": {".yml"},
     }
     for folder, extensions in folders.items():
         for path in (ROOT / folder).rglob("*"):
             parts = path.relative_to(ROOT).parts
             if path.suffix in extensions and not any(
-                p.startswith(".") or p == "__pycache__" for p in parts
+                (p.startswith(".") and p != ".github") or p == "__pycache__" for p in parts
             ):
                 selected.add(path)
+
+    for name in ("index.html", "style.css", "workspace.css", "public.css", "app.js", "favicon.svg"):
+        candidate = ROOT / "frontend" / "public" / name
+        if candidate.is_file():
+            selected.add(candidate)
 
     selected.update(
         ROOT / path for path in (

@@ -49,24 +49,34 @@ def config():
     return client, secret, uri
 
 
+def request_host(req: Request) -> str:
+    forwarded = req.headers.get("x-blinkvaani-forwarded-host", "").strip()
+    if forwarded:
+        from . import public_web
+
+        if forwarded.split(":")[0].lower() in public_web.configured_hosts():
+            return forwarded
+    return req.headers.get("host") or ""
+
+
 @router.get("/status")
 def status(req: Request):
     configured = config()
     return {
         "enabled": bool(
-            configured and urlsplit(configured[2]).netloc == req.headers.get("host")
+            configured and urlsplit(configured[2]).netloc.lower() == request_host(req).lower()
         )
     }
 
 
 @router.post("/start")
 def start(req: Request, res: Response, link: bool = False):
-    from .api import limit, user
+    from .api import client_ip, limit, user
 
     cfg = config()
-    if not cfg or urlsplit(cfg[2]).netloc != req.headers.get("host"):
+    if not cfg or urlsplit(cfg[2]).netloc.lower() != request_host(req).lower():
         raise HTTPException(503, "Google sign-in is unavailable on this address.")
-    limit("google-start:" + req.client.host, 30, 600)
+    limit("google-start:" + client_ip(req), 30, 600)
     state, browser, nonce, verifier = [secrets.token_urlsafe(32) for _ in range(4)]
     with db() as con:
         session = None
@@ -153,7 +163,7 @@ def verified_claims(code, verifier, cfg):
 @router.get("/callback")
 def callback(req: Request, state: str = "", code: str = ""):
     cfg = config()
-    if not cfg or urlsplit(cfg[2]).netloc != req.headers.get("host"):
+    if not cfg or urlsplit(cfg[2]).netloc.lower() != request_host(req).lower():
         raise HTTPException(403, "Google sign-in unavailable.")
     with db() as con:
         con.execute("BEGIN IMMEDIATE")

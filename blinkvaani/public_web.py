@@ -180,7 +180,11 @@ ROUTES_BY_PATH = {page.path: page for page in (*PUBLIC_PAGES, *NONINDEXED_SPA_PA
 
 
 def site_url() -> str:
-    raw = os.getenv("BLINKVAANI_SITE_URL", DEFAULT_SITE_URL).strip().rstrip("/")
+    raw = (
+        os.getenv("BLINKVAANI_SITE_URL")
+        or os.getenv("RENDER_EXTERNAL_URL")
+        or DEFAULT_SITE_URL
+    ).strip().rstrip("/")
     parsed = urlsplit(raw)
     if parsed.scheme in ("http", "https") and parsed.netloc:
         return f"{parsed.scheme}://{parsed.netloc}{parsed.path}".rstrip("/")
@@ -188,8 +192,13 @@ def site_url() -> str:
 
 
 def configured_hosts() -> set[str]:
-    raw = os.getenv("BLINKVAANI_HOST", "localhost")
-    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+    hosts = set()
+    for var in ("BLINKVAANI_HOST", "RENDER_EXTERNAL_HOSTNAME", "KOYEB_PUBLIC_DOMAIN", "SPACE_HOST"):
+        raw = os.getenv(var, "")
+        hosts.update(item.strip().lower() for item in raw.split(",") if item.strip())
+    if not os.getenv("BLINKVAANI_HOST"):
+        hosts.add("localhost")
+    return hosts
 
 
 def asset_availability() -> dict[str, bool]:

@@ -6,7 +6,6 @@ import json
 import os
 import re
 import secrets
-import smtplib
 import sys
 import time
 import uuid
@@ -25,15 +24,32 @@ from . import admin_system, public_web, storage
 from .engine import CODES, Calibration
 from .google_login import router as google_router
 from .history import router as history_router
-from .mail import deliver, notify_caregiver
+from .mail import DeliveryError, deliver, notify_caregiver, select_provider
 from .research_reports import router as research_router
 from .storage import ROOT, audit, db, digest, rows
 from .vision import camera_route
 
 
+def bootstrap_admin():
+    email = os.getenv("BLINKVAANI_ADMIN_EMAIL", "").strip().lower()
+    password = os.getenv("BLINKVAANI_ADMIN_PASSWORD", "")
+    if not email or len(password) < 10 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        return
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        if con.execute("SELECT count(*) FROM accounts WHERE role='admin'").fetchone()[0]:
+            return
+        con.execute(
+            "INSERT INTO accounts(email,name,role,password,verified,created_at) VALUES(?,'Administrator','admin',?,1,?)",
+            (email, hasher.hash(password), time.time()),
+        )
+        audit(con, "Bootstrap administrator configured")
+
+
 @asynccontextmanager
 async def lifespan(app):
     storage.init()
+    bootstrap_admin()
     yield
 
 
@@ -71,14 +87,45 @@ async def unexpected_error(req, exc):
     )
 
 
+def client_ip(req: Request) -> str:
+    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "")
+    forwarded_ip = req.headers.get("x-blinkvaani-client-ip", "").strip()
+    if (
+        proxy_secret
+        and forwarded_ip
+        and hmac.compare_digest(req.headers.get("x-blinkvaani-proxy-secret", ""), proxy_secret)
+    ):
+        return forwarded_ip[:64]
+    return req.client.host if req.client else "unknown"
+
+
+def valid_write_origin(req: Request, origin: str | None) -> bool:
+    if not origin:
+        return True
+    parsed = urlsplit(origin)
+    origin_netloc = parsed.netloc.lower()
+    host_header = (req.headers.get("host") or "").lower()
+    if origin_netloc == host_header:
+        return True
+    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "")
+    if proxy_secret and not hmac.compare_digest(
+        req.headers.get("x-blinkvaani-proxy-secret", ""), proxy_secret
+    ):
+        return False
+    origin_host = (parsed.hostname or "").lower()
+    site_host = (urlsplit(public_web.site_url()).hostname or "").lower()
+    return parsed.scheme == "https" and (
+        origin_host in public_web.configured_hosts() or (bool(site_host) and origin_host == site_host)
+    )
+
+
 @app.middleware("http")
 async def protect(req, call_next):
     if not allowed_host(req.url.hostname):
         return JSONResponse({"detail": "Unconfigured hostname."}, 400)
     origin = req.headers.get("origin")
     if req.method not in ("GET", "HEAD", "OPTIONS") and (
-        not req.headers.get("x-blinkvaani")
-        or (origin and urlsplit(origin).netloc.lower() != (req.headers.get("host") or "").lower())
+        not req.headers.get("x-blinkvaani") or not valid_write_origin(req, origin)
     ):
         return JSONResponse({"detail": "Request origin rejected."}, 403)
     if req.method == "POST" and req.url.path in {"/api/auth/register", "/api/contact", "/api/research/save"}:
@@ -152,22 +199,27 @@ def password_of(s):
 def send_code(con, u, purpose):
     code = secrets.token_urlsafe(18)
     mail_mode = admin_system.config(con).mail_mode
-    host = os.getenv("BLINKVAANI_SMTP")
-    if host and mail_mode != "local":
+    provider = select_provider(mail_mode)
+    hosted_env = any(
+        os.getenv(k)
+        for k in ("BLINKVAANI_HOST", "RENDER_EXTERNAL_HOSTNAME", "KOYEB_PUBLIC_DOMAIN", "SPACE_HOST")
+    )
+    if provider:
         try:
             deliver(
                 u["email"],
                 "BlinkVaani " + purpose + " code",
                 "Your single-use code expires in 15 minutes.\n\n" + code,
+                mail_mode=mail_mode,
             )
-        except (KeyError, ValueError, OSError, smtplib.SMTPException) as exc:
+        except DeliveryError as exc:
             raise HTTPException(
                 503, "Email service unavailable. Try again later."
             ) from exc
-    elif mail_mode != "smtp" and os.getenv("BLINKVAANI_LOCAL_MAIL") == "1" and not os.getenv("BLINKVAANI_HOST"):
+    elif mail_mode in ("automatic", "local") and os.getenv("BLINKVAANI_LOCAL_MAIL") == "1" and not hosted_env:
         print(f"Local demo mail for {u['email']} ({purpose}): {code}", flush=True)
     else:
-        raise HTTPException(503, "Configure SMTP or start in local demo-mail mode.")
+        raise HTTPException(503, "Configure Resend HTTPS API, SMTP, or local demo-mail mode.")
     con.execute(
         "INSERT INTO codes VALUES(?,?,?,?,0) ON CONFLICT(owner,purpose) DO UPDATE SET digest=excluded.digest,expires=excluded.expires,tries=0",
         (u["id"], purpose, digest(code), time.time() + 900),
@@ -177,7 +229,7 @@ def send_code(con, u, purpose):
 @app.post("/api/auth/{action}")
 def auth(action: str, p: Credentials, req: Request, res: Response):
     email = email_of(p.email)
-    limit("auth:" + req.client.host + ":" + action, 40, 600)
+    limit("auth:" + client_ip(req) + ":" + action, 40, 600)
     if action in ("register", "forgot", "resend"):
         limit("mail:" + email + ":" + action, 4, 900)
     with db() as con:
@@ -585,7 +637,7 @@ def change(action: str, p: Action, req: Request, background: BackgroundTasks):
 def translate(p: Action, req: Request):
     from .translation import translate_text
 
-    limit("translation:" + req.client.host, 60, 60)
+    limit("translation:" + client_ip(req), 60, 60)
     return translate_text(p.text, p.value)
 
 
@@ -593,7 +645,7 @@ def translate(p: Action, req: Request):
 def contact(p: Action, req: Request):
     if not p.text.strip():
         raise HTTPException(422, "Enter feedback.")
-    limit("contact:" + req.client.host, 5, 600)
+    limit("contact:" + client_ip(req), 5, 600)
     with db() as con:
         con.execute("INSERT INTO feedback(body,at) VALUES(?,?)", (p.text, time.time()))
     return {"ok": True}
@@ -686,9 +738,16 @@ def info():
 
 @app.get("/api/health")
 def health():
+    from .mail import resend_ready, smtp_ready
+
     with db() as con:
         con.execute("SELECT count(*) FROM settings").fetchone()
-    return {"api": "available", "database": "available"}
+    return {
+        "api": "available",
+        "database": "available",
+        "database_backend": "PostgreSQL" if os.getenv("BLINKVAANI_POSTGRES_URL") else "SQLite",
+        "email": "resend" if resend_ready() else "smtp" if smtp_ready() else "local-or-unset",
+    }
 
 
 @app.post("/api/admin/backup")

@@ -57,15 +57,25 @@ def activity(con, period, now):
 
 
 def catalog():
-    entries = []
+    from .admin_ml import db_has_ml_tables
+
+    entries_by_version = {}
     for path in sorted((storage.DATA / "models").glob("*/metrics.json"), reverse=True):
         try:
             value = json.loads(path.read_text(encoding="utf8"))
         except (ValueError, OSError):
             continue
         if isinstance(value, dict) and value.get("version") == path.parent.name and (path.parent / "classifier.joblib").is_file():
-            entries.append(value)
-    return entries
+            entries_by_version[path.parent.name] = value
+    with storage.db() as con:
+        if db_has_ml_tables(con):
+            for row in con.execute("SELECT version,metadata_json FROM ml_models"):
+                if row["version"] not in entries_by_version:
+                    try:
+                        entries_by_version[row["version"]] = json.loads(row["metadata_json"])
+                    except ValueError:
+                        continue
+    return [entries_by_version[k] for k in sorted(entries_by_version, reverse=True)]
 
 
 def ratio(numerator, denominator, factor=1):

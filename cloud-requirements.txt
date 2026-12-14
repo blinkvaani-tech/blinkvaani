@@ -1,0 +1,10 @@
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+websockets==17.4
+argon2-cffi==25.1.0
+numpy==2.5.5
+scikit-learn==1.9.1
+joblib==1.6.0
+httpx==0.29.0
+openpyxl==3.1.5
+psycopg[binary]==3.3.10
