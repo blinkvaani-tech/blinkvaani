@@ -237,6 +237,24 @@ const mpSrc = path.join(
 );
 const mpDest = path.join(pubDir, "mediapipe", "wasm");
 const wasmCount = copyTree(mpSrc, mpDest, [".js", ".wasm"]);
+const CLOUDFLARE_MAX_ASSET_BYTES = 25 * 1024 * 1024;
+for (const requiredFile of [
+  "vision_wasm_internal.js",
+  "vision_wasm_internal.wasm",
+  "vision_wasm_module_internal.js",
+  "vision_wasm_module_internal.wasm",
+]) {
+  const target = path.join(mpDest, requiredFile);
+  if (!fs.existsSync(target)) {
+    throw new Error(`Missing MediaPipe WASM asset: ${target}`);
+  }
+  const size = fs.statSync(target).size;
+  if (size <= 0 || size >= CLOUDFLARE_MAX_ASSET_BYTES) {
+    throw new Error(
+      `Invalid MediaPipe asset size (${size} bytes) for ${requiredFile}`,
+    );
+  }
+}
 
 // 2. Copy approved web images from repo-level assets/ into public/assets/
 const assetCount = copyTree(
@@ -291,6 +309,7 @@ const headersFile = `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
 
 /mediapipe/*
   Cache-Control: public, max-age=604800

@@ -72,18 +72,20 @@ This guide documents deploying **BlinkVaani AI** using zero-monthly-cost free ti
 
 ## Step 5 — Cloudflare Pages Frontend (`blinkvaani`)
 
-1. Open [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Set build configuration:
+1. Open [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → choose **Pages** (*"Looking to deploy Pages? Get started"* — do **not** use the Worker flow) → **Import an existing Git repository**.
+2. Set build configuration carefully so Cloudflare skips Python/`dlib` completely and installs inside `frontend/`:
    - **Project name:** `blinkvaani`
    - **Production branch:** `main`
-   - **Root directory:** `frontend`
+   - **Root directory:** `frontend` *(must be `frontend`, not blank/`/`, so Cloudflare uses `frontend/package-lock.json` + `frontend/functions/api/[[path]].ts` and never compiles root `requirements.txt`)*
    - **Build command:** `npm ci && npm run build`
    - **Build output directory:** `public`
-   *(During build, `esbuild` bundles `public/app.js`, and `scripts/build-pages.cjs` copies MediaPipe WASM files into `public/mediapipe/wasm/`, prerenders all SEO routes + `robots.txt` + `sitemap.xml` + `_headers`, and includes `functions/api/[[path]].ts`.)*
+   *(During build, `esbuild` bundles `public/app.js`, and `scripts/build-pages.cjs` copies MediaPipe WASM files into `public/mediapipe/wasm/` under the 25 MiB per-asset limit, prerenders all SEO routes + `robots.txt` + `sitemap.xml` + `_headers` with `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, and includes `functions/api/[[path]].ts`.)*
 3. Add Cloudflare Pages **Environment Variables** (Production & Preview):
-   - `BLINKVAANI_BACKEND_URL` = `https://blinkvaani-api.onrender.com`
+   - `SKIP_DEPENDENCY_INSTALL` = `true` *(prevents Cloudflare auto-dependency detection from running `pip install -r requirements.txt` before `npm ci && npm run build`)*
+   - `BLINKVAANI_BACKEND_URL` = `https://blinkvaani-api.onrender.com` *(no trailing `/`)*
    - `BLINKVAANI_PROXY_SECRET` = *(exact same random secret configured on Render)*
-4. Deploy the Pages project.
+4. Deploy the Pages project (or push `frontend/` directly via `cd frontend && npm ci && npm run build && npx wrangler pages deploy public --project-name=blinkvaani`).
+5. *(Note while testing `*.pages.dev` before connecting `blinkvaani.in`: include your `<project>.pages.dev` hostname in Render's `BLINKVAANI_HOST` env var so same-origin proxied `POST` requests succeed.)*
 
 ---
 

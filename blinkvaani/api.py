@@ -138,6 +138,7 @@ async def protect(req, call_next):
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["X-Frame-Options"] = "DENY"
+    res.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
     return res
 
 

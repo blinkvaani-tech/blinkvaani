@@ -53,8 +53,10 @@ jobs:
           npm ci
           npm run check
           npm run build
-      - name: Verify Cloudflare Pages build artifacts
+      - name: Verify Cloudflare Pages build artifacts and MediaPipe assets
         run: |
+          test -f frontend/package-lock.json
+          test -f frontend/functions/api/[[path]].ts
           test -f frontend/public/app.js
           test -f frontend/public/index.html
           test -f frontend/public/about/index.html
@@ -63,4 +65,10 @@ jobs:
           test -f frontend/public/robots.txt
           test -f frontend/public/sitemap.xml
           test -f frontend/public/_headers
-          test -f frontend/public/mediapipe/wasm/vision_wasm_internal.wasm
+          grep -q "Permissions-Policy: camera=(self)" frontend/public/_headers
+          for f in vision_wasm_internal.js vision_wasm_internal.wasm vision_wasm_module_internal.js vision_wasm_module_internal.wasm; do
+            test -f "frontend/public/mediapipe/wasm/$f"
+            test "$(wc -c < "frontend/public/mediapipe/wasm/$f")" -lt 26214400
+          done
+      - name: Run MediaPipe browser-vision unit tests
+        run: node frontend/tests/browser-vision.cjs

@@ -264,6 +264,62 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertTrue((Path(self.temp.name) / "models" / version / "classifier.joblib").is_file())
         self.assertEqual(uuid.UUID(bytes=uuid.uuid4().bytes).version, 4)
 
+    def test_cloudflare_pages_deployment_config_and_camera_headers(self):
+        health = self.client.get("/api/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(
+            health.headers.get("permissions-policy"),
+            "camera=(self), microphone=(), geolocation=()",
+        )
+
+        root = storage.ROOT
+        gitignore = (root / ".gitignore").read_text(encoding="utf8")
+        self.assertNotIn("package-lock.json", gitignore)
+
+        lock_path = root / "frontend" / "package-lock.json"
+        self.assertTrue(lock_path.is_file())
+        lock_data = json.loads(lock_path.read_text(encoding="utf8"))
+        self.assertGreaterEqual(lock_data.get("lockfileVersion", 0), 3)
+        self.assertIn("@mediapipe/tasks-vision", lock_data["packages"][""]["dependencies"])
+
+        proxy_path = root / "frontend" / "functions" / "api" / "[[path]].ts"
+        self.assertTrue(proxy_path.is_file())
+        proxy_src = proxy_path.read_text(encoding="utf8")
+        self.assertIn("export async function onRequest", proxy_src)
+        self.assertIn("/api/camera", proxy_src)
+        self.assertIn("BLINKVAANI_BACKEND_URL", proxy_src)
+        self.assertIn("BLINKVAANI_PROXY_SECRET", proxy_src)
+
+        build_script = (root / "frontend" / "scripts" / "build-pages.cjs").read_text(encoding="utf8")
+        self.assertIn("Permissions-Policy: camera=(self), microphone=(), geolocation=()", build_script)
+
+        deploy_doc = (root / "DEPLOYMENT.md").read_text(encoding="utf8")
+        for expected in (
+            "**Root directory:** `frontend`",
+            "**Production branch:** `main`",
+            "**Build command:** `npm ci && npm run build`",
+            "**Build output directory:** `public`",
+            "SKIP_DEPENDENCY_INSTALL",
+        ):
+            self.assertIn(expected, deploy_doc)
+
+        headers_path = root / "frontend" / "public" / "_headers"
+        if headers_path.is_file():
+            self.assertIn(
+                "Permissions-Policy: camera=(self), microphone=(), geolocation=()",
+                headers_path.read_text(encoding="utf8"),
+            )
+            wasm_dir = root / "frontend" / "public" / "mediapipe" / "wasm"
+            for name in (
+                "vision_wasm_internal.js",
+                "vision_wasm_internal.wasm",
+                "vision_wasm_module_internal.js",
+                "vision_wasm_module_internal.wasm",
+            ):
+                asset = wasm_dir / name
+                self.assertTrue(asset.is_file(), name)
+                self.assertLess(asset.stat().st_size, 25 * 1024 * 1024, name)
+
 
 if __name__ == "__main__":
     unittest.main()
