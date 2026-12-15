@@ -2,6 +2,9 @@
   "name": "blinkvaani",
   "compatibility_date": "2026-12-01",
   "main": "worker/index.ts",
+  "vars": {
+    "BLINKVAANI_BACKEND_URL": "https://blinkvaani-api.onrender.com"
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
