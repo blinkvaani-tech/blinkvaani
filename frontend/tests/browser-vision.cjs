@@ -8,7 +8,8 @@ const root = path.resolve(__dirname, "../..");
 const esbuild = require(path.join(root, "frontend", "node_modules", "esbuild"));
 const tmpFile = path.join(os.tmpdir(), "blinkvaani-browser-vision-test.cjs");
 
-try {
+async function main() {
+  try {
   esbuild.buildSync({
     entryPoints: [path.join(root, "frontend", "src", "browser-vision.ts")],
     bundle: true,
@@ -26,6 +27,10 @@ try {
     extractMediaPipeEyeMeasurement,
     checkLuminanceQuality,
     BrowserEyeEvents,
+    MEDIAPIPE_WASM_ROOT,
+    CDN_MEDIAPIPE_WASM_ROOT,
+    resolveMediaPipeWasmRoot,
+    formatBrowserCameraError,
   } = vision;
 
   // 1. Verify open vs closed eye EAR calculation
@@ -105,7 +110,39 @@ try {
   gapEngine.update(0.11, 0.1);
   assert.equal(gapEngine.update(0.32, 0.7), undefined);
 
+  // 5. Verify MediaPipe WASM fallback (404 or HTML fallback -> jsDelivr CDN) and clear error formatting
+  const origFetch = global.fetch;
+  try {
+    global.fetch = async () => ({ ok: false, headers: new Headers() });
+    assert.equal(await resolveMediaPipeWasmRoot(), CDN_MEDIAPIPE_WASM_ROOT);
+
+    global.fetch = async () => ({
+      ok: true,
+      headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+    });
+    assert.equal(await resolveMediaPipeWasmRoot(), CDN_MEDIAPIPE_WASM_ROOT);
+
+    global.fetch = async () => ({
+      ok: true,
+      headers: new Headers({ "content-type": "application/javascript" }),
+    });
+    assert.equal(await resolveMediaPipeWasmRoot(), MEDIAPIPE_WASM_ROOT);
+  } finally {
+    global.fetch = origFetch;
+  }
+
+  assert.match(formatBrowserCameraError({ name: "NotAllowedError", message: "Permission denied" }), /permission denied/i);
+  assert.match(formatBrowserCameraError({ name: "NotFoundError" }), /No webcam/i);
+  assert.match(formatBrowserCameraError({ name: "NotReadableError" }), /another app/i);
+  assert.match(formatBrowserCameraError({ type: "error" }), /MediaPipe runtime/i);
+
   console.log("PASS: MediaPipe browser EAR geometry, quality gates, lighting checks, and hysteresis blink state machine");
-} finally {
-  if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+  } finally {
+    if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+  }
 }
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

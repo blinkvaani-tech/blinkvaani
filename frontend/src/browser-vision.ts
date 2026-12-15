@@ -8,6 +8,8 @@ export const MP_LEFT_EYE = [362, 385, 387, 263, 373, 380] as const;
 export const MP_RIGHT_EYE = [33, 160, 158, 133, 153, 144] as const;
 
 export const MEDIAPIPE_WASM_ROOT = "/mediapipe/wasm";
+export const CDN_MEDIAPIPE_WASM_ROOT =
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
 export const LOCAL_MEDIAPIPE_MODEL = "/mediapipe/face_landmarker.task";
 export const CDN_MEDIAPIPE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
@@ -240,12 +242,55 @@ export class BrowserEyeEvents {
   }
 }
 
+export async function resolveMediaPipeWasmRoot(): Promise<string> {
+  try {
+    const head = await fetch(`${MEDIAPIPE_WASM_ROOT}/vision_wasm_internal.js`, {
+      method: "HEAD",
+    });
+    const ctype = (head.headers.get("content-type") || "").toLowerCase();
+    if (head.ok && !ctype.includes("text/html")) return MEDIAPIPE_WASM_ROOT;
+  } catch {}
+  return CDN_MEDIAPIPE_WASM_ROOT;
+}
+
 async function resolveMediaPipeModelPath(): Promise<string> {
   try {
     const head = await fetch(LOCAL_MEDIAPIPE_MODEL, { method: "HEAD" });
-    if (head.ok) return LOCAL_MEDIAPIPE_MODEL;
+    const ctype = (head.headers.get("content-type") || "").toLowerCase();
+    if (head.ok && !ctype.includes("text/html")) return LOCAL_MEDIAPIPE_MODEL;
   } catch {}
   return CDN_MEDIAPIPE_MODEL;
+}
+
+export function formatBrowserCameraError(err: unknown): string {
+  const name =
+    typeof err === "object" && err !== null && "name" in err
+      ? String((err as { name?: unknown }).name || "")
+      : "";
+  const msg =
+    typeof err === "object" && err !== null && "message" in err
+      ? String((err as { message?: unknown }).message || "")
+      : "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "Camera permission denied. Allow camera access in Chrome site settings and Windows Privacy settings.";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "No webcam detected on this device.";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return "Camera is in use by another app or tab. Close other camera apps (or stop the Desktop engine) and retry.";
+  }
+  if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
+    return "Selected camera resolution is not supported by this webcam.";
+  }
+  if (name === "SecurityError") {
+    return "Browser camera access requires HTTPS or localhost.";
+  }
+  if (msg) return msg;
+  if (err && typeof err === "object" && "type" in err) {
+    return "Failed to load browser MediaPipe runtime. Check your connection and reload.";
+  }
+  return "Browser camera permission denied or unavailable.";
 }
 
 export async function startBrowserMediaPipeCamera({
@@ -294,10 +339,18 @@ export async function startBrowserMediaPipeCamera({
 
   try {
     const height = resolution === 1280 ? 720 : Math.round((resolution * 3) / 4);
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: resolution }, height: { ideal: height }, facingMode: "user" },
-      audio: false,
-    });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: resolution }, height: { ideal: height }, facingMode: "user" },
+        audio: false,
+      });
+    } catch (camErr) {
+      if ((camErr as { name?: string })?.name === "OverconstrainedError") {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } else {
+        throw camErr;
+      }
+    }
     if (stopped) {
       stop();
       return stop;
@@ -306,7 +359,8 @@ export async function startBrowserMediaPipeCamera({
     await videoElement.play();
 
     const vision = await import("@mediapipe/tasks-vision");
-    const fileset = await vision.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_ROOT);
+    const wasmRoot = await resolveMediaPipeWasmRoot();
+    const fileset = await vision.FilesetResolver.forVisionTasks(wasmRoot);
     const modelAssetPath = await resolveMediaPipeModelPath();
     try {
       landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
@@ -409,7 +463,7 @@ export async function startBrowserMediaPipeCamera({
           });
         }
       } catch (err) {
-        onError((err as Error).message || "Browser camera processing failed.");
+        onError(formatBrowserCameraError(err));
         stop();
         return;
       }
@@ -420,6 +474,6 @@ export async function startBrowserMediaPipeCamera({
     return stop;
   } catch (err) {
     stop();
-    throw err;
+    throw Error(formatBrowserCameraError(err));
   }
 }

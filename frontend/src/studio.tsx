@@ -11,7 +11,10 @@ import {
   StudioProps,
   words,
 } from "./shared";
-import { startBrowserMediaPipeCamera } from "./browser-vision";
+import {
+  formatBrowserCameraError,
+  startBrowserMediaPipeCamera,
+} from "./browser-vision";
 import { complete, predict, sentences, translatePhrase } from "./language";
 import { TrialPanel, useTrial } from "./trials";
 import { label } from "./ui-language";
@@ -234,10 +237,7 @@ export function Studio({
         browserStopRef.current = stopFn;
       } catch (err) {
         close();
-        setStatus(
-          (err as Error).message ||
-            "Browser camera permission denied or unavailable.",
-        );
+        setStatus(formatBrowserCameraError(err));
       }
       return;
     }
