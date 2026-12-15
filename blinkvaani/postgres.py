@@ -40,7 +40,12 @@ def connect(url):
         raise RuntimeError(
             "Install postgres-requirements.txt to enable PostgreSQL."
         ) from exc
-    with psycopg.connect(url, connect_timeout=5, row_factory=indexed_row) as conn:
+    with psycopg.connect(
+        url,
+        connect_timeout=10,
+        prepare_threshold=None,
+        row_factory=indexed_row,
+    ) as conn:
         yield Connection(conn)
 
 
