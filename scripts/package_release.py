@@ -23,6 +23,7 @@ def files():
         "tests": {".py"},
         "frontend/src": {".ts", ".tsx"},
         "frontend/functions": {".ts"},
+        "frontend/worker": {".ts"},
         "frontend/scripts": {".cjs"},
         "frontend/tests": {".cjs"},
         "assets": {".webp", ".png", ".jpg", ".svg", ".md", ".gitkeep"},
@@ -45,7 +46,7 @@ def files():
     selected.update(
         ROOT / path for path in (
             "scripts/package_release.py", "frontend/package.json", "frontend/package-lock.json",
-            "frontend/tsconfig.json", "sample/astronaut.jpg",
+            "frontend/tsconfig.json", "frontend/wrangler.jsonc", "sample/astronaut.jpg",
         )
     )
     selected.update(

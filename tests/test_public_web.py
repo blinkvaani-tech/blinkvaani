@@ -290,14 +290,24 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertIn("BLINKVAANI_BACKEND_URL", proxy_src)
         self.assertIn("BLINKVAANI_PROXY_SECRET", proxy_src)
 
+        wrangler_cfg = json.loads((root / "frontend" / "wrangler.jsonc").read_text(encoding="utf8"))
+        self.assertEqual(wrangler_cfg["main"], "worker/index.ts")
+        self.assertEqual(wrangler_cfg["assets"]["directory"], "./public")
+        self.assertIn("/api/*", wrangler_cfg["assets"]["run_worker_first"])
+        worker_src = (root / "frontend" / "worker" / "index.ts").read_text(encoding="utf8")
+        self.assertIn("onRequest", worker_src)
+        self.assertIn("ASSETS.fetch", worker_src)
+
         build_script = (root / "frontend" / "scripts" / "build-pages.cjs").read_text(encoding="utf8")
         self.assertIn("Permissions-Policy: camera=(self), microphone=(), geolocation=()", build_script)
 
         deploy_doc = (root / "DEPLOYMENT.md").read_text(encoding="utf8")
         for expected in (
             "**Root directory:** `frontend`",
+            "**Path** *(under **Advanced settings**)*: `frontend`",
             "**Production branch:** `main`",
             "**Build command:** `npm ci && npm run build`",
+            "**Deploy command:** `npx wrangler deploy`",
             "**Build output directory:** `public`",
             "SKIP_DEPENDENCY_INSTALL",
         ):

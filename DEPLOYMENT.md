@@ -70,22 +70,36 @@ This guide documents deploying **BlinkVaani AI** using zero-monthly-cost free ti
 
 ---
 
-## Step 5 — Cloudflare Pages Frontend (`blinkvaani`)
+## Step 5 — Cloudflare Frontend (`blinkvaani`)
 
-1. Open [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → choose **Pages** (*"Looking to deploy Pages? Get started"* — do **not** use the Worker flow) → **Import an existing Git repository**.
-2. Set build configuration carefully so Cloudflare skips Python/`dlib` completely and installs inside `frontend/`:
+Cloudflare's dashboard supports **either** **Workers Builds (`Create an app`)** using `frontend/wrangler.jsonc` + `frontend/worker/index.ts`, **or** **Cloudflare Pages** using `frontend/functions/api/[[path]].ts`:
+
+### Option A — Cloudflare Dashboard **"Create an app"** (Workers + Static Assets, default Git flow)
+1. Open [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Import a repository** → `blinkvaani-tech/blinkvaani`.
+2. Fill in the form fields (expand **Advanced settings** to set **Path**):
+   - **Project name:** `blinkvaani`
+   - **Build command:** `npm ci && npm run build`
+   - **Deploy command:** `npx wrangler deploy`
+   - **Preview command:** `npx wrangler preview`
+   - **Path** *(under **Advanced settings**)*: `frontend` *(must be `frontend`, not `/`, so Cloudflare uses `frontend/package-lock.json` + `frontend/wrangler.jsonc` and skips root `requirements.txt`)*
+3. Add variables under **Variables** (`Variable name` / `Variable value`):
+   - `SKIP_DEPENDENCY_INSTALL` = `true`
+   - `BLINKVAANI_BACKEND_URL` = `https://blinkvaani-api.onrender.com` *(your live Render URL, no trailing `/`)*
+   - `BLINKVAANI_PROXY_SECRET` = *(optional; if set on Render, set the exact same value here)*
+4. Click **Deploy**.
+
+### Option B — Cloudflare **Pages** (or direct PowerShell deploy)
+1. Under **Workers & Pages → Create application**, click **"Looking to deploy Pages? Get started"** → **Import an existing Git repository**.
+2. Configure:
    - **Project name:** `blinkvaani`
    - **Production branch:** `main`
-   - **Root directory:** `frontend` *(must be `frontend`, not blank/`/`, so Cloudflare uses `frontend/package-lock.json` + `frontend/functions/api/[[path]].ts` and never compiles root `requirements.txt`)*
+   - **Root directory:** `frontend` *(must be `frontend`, not blank/`/`)*
    - **Build command:** `npm ci && npm run build`
    - **Build output directory:** `public`
    *(During build, `esbuild` bundles `public/app.js`, and `scripts/build-pages.cjs` copies MediaPipe WASM files into `public/mediapipe/wasm/` under the 25 MiB per-asset limit, prerenders all SEO routes + `robots.txt` + `sitemap.xml` + `_headers` with `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, and includes `functions/api/[[path]].ts`.)*
-3. Add Cloudflare Pages **Environment Variables** (Production & Preview):
-   - `SKIP_DEPENDENCY_INSTALL` = `true` *(prevents Cloudflare auto-dependency detection from running `pip install -r requirements.txt` before `npm ci && npm run build`)*
-   - `BLINKVAANI_BACKEND_URL` = `https://blinkvaani-api.onrender.com` *(no trailing `/`)*
-   - `BLINKVAANI_PROXY_SECRET` = *(exact same random secret configured on Render)*
-4. Deploy the Pages project (or push `frontend/` directly via `cd frontend && npm ci && npm run build && npx wrangler pages deploy public --project-name=blinkvaani`).
-5. *(Note while testing `*.pages.dev` before connecting `blinkvaani.in`: include your `<project>.pages.dev` hostname in Render's `BLINKVAANI_HOST` env var so same-origin proxied `POST` requests succeed.)*
+3. Add **Environment Variables**: `SKIP_DEPENDENCY_INSTALL=true`, `BLINKVAANI_BACKEND_URL`, and *(if set on Render)* matching `BLINKVAANI_PROXY_SECRET`.
+4. Deploy (or run directly from local PowerShell: `cd frontend && npm ci && npm run build && npx wrangler pages deploy public --project-name=blinkvaani`).
+5. *(Note while testing `*.workers.dev` or `*.pages.dev` before connecting `blinkvaani.in`: include that Cloudflare preview hostname in Render's `BLINKVAANI_HOST` env var so same-origin proxied `POST` requests succeed.)*
 
 ---
 
