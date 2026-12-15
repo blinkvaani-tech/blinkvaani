@@ -16,9 +16,10 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import admin_system, public_web, storage
 from .engine import CODES, Calibration
@@ -62,6 +63,24 @@ def allowed_host(host):
     if not host:
         return False
     return host.lower() in (LOCAL | public_web.configured_hosts())
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(req: Request, exc: StarletteHTTPException):
+    if (
+        exc.status_code == 404
+        and not req.url.path.startswith("/api/")
+        and req.method in ("GET", "HEAD")
+    ):
+        return HTMLResponse(
+            public_web.render_not_found_html(),
+            status_code=404,
+            headers={
+                "X-Robots-Tag": "noindex, nofollow",
+                "Cache-Control": "no-store",
+            },
+        )
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
 @app.exception_handler(RequestValidationError)
@@ -134,11 +153,21 @@ async def protect(req, call_next):
         if during_maintenance:
             return JSONResponse({"detail": "Maintenance is active. Try this operation later."}, 503)
     res = await call_next(req)
+    if (
+        res.status_code == 404
+        and not req.url.path.startswith("/api/")
+        and req.method in ("GET", "HEAD")
+        and "text/html" not in (res.headers.get("content-type") or "").lower()
+    ):
+        res = HTMLResponse(public_web.render_not_found_html(), status_code=404)
     res.headers["Cache-Control"] = "no-store"
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["X-Frame-Options"] = "DENY"
     res.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+    if req.url.path.startswith("/api/") or res.status_code == 404:
+        res.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return res
     return res
 
 
@@ -734,6 +763,10 @@ def info():
             **admin_system.public_options(con),
             "site_url": public_web.site_url(),
             "team_assets": public_web.asset_availability(),
+            "analytics": {
+                "cloudflare_token": os.getenv("BLINKVAANI_CF_ANALYTICS_TOKEN", "").strip(),
+                "ga4_id": os.getenv("BLINKVAANI_GA4_ID", "").strip(),
+            },
         }
 
 

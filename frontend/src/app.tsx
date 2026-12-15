@@ -1,4 +1,4 @@
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   api,
@@ -7,30 +7,14 @@ import {
   FALLBACK_MORSE,
   go,
   isGuestPath,
+  PAGE_TO_PATH,
   Portal,
   Prefs,
   StudioProps,
   TeamAssetMap,
 } from "./shared";
-import { AdminAccounts, DeletionConsent } from "./admin-accounts";
-import { AdminML } from "./admin-ml";
-import {
-  AdminDashboard,
-  AdminReports,
-  AdminSystemSettings,
-  BackupRestore,
-  CommunicationAnalytics,
-  FeedbackSupport,
-  FieldTrialAnalytics,
-} from "./admin-portal";
 import { Studio } from "./studio";
 import { GoogleLogin } from "./google-login";
-import { HistoryPanel, WeeklyActivity } from "./workspace";
-import {
-  QuickMessages,
-  WordAssistant,
-  SpeechSettings,
-} from "./communication-tools";
 import {
   BrandLogoMark,
   PublicFooter,
@@ -39,6 +23,61 @@ import {
 } from "./public-site";
 import { UILanguage, label } from "./ui-language";
 import { localCopy } from "./localized";
+import { SeoHead } from "./seo-component";
+import {
+  analyticsConfigured,
+  AnalyticsConfig,
+  getAnalyticsConsent,
+  initPublicAnalytics,
+  setAnalyticsConsent,
+  trackPublicEvent,
+} from "./analytics";
+
+const AdminAccounts = lazy(() =>
+  import("./admin-accounts").then((m) => ({ default: m.AdminAccounts })),
+);
+const DeletionConsent = lazy(() =>
+  import("./admin-accounts").then((m) => ({ default: m.DeletionConsent })),
+);
+const AdminML = lazy(() =>
+  import("./admin-ml").then((m) => ({ default: m.AdminML })),
+);
+const AdminDashboard = lazy(() =>
+  import("./admin-portal").then((m) => ({ default: m.AdminDashboard })),
+);
+const AdminReports = lazy(() =>
+  import("./admin-portal").then((m) => ({ default: m.AdminReports })),
+);
+const AdminSystemSettings = lazy(() =>
+  import("./admin-portal").then((m) => ({ default: m.AdminSystemSettings })),
+);
+const BackupRestore = lazy(() =>
+  import("./admin-portal").then((m) => ({ default: m.BackupRestore })),
+);
+const CommunicationAnalytics = lazy(() =>
+  import("./admin-portal").then((m) => ({ default: m.CommunicationAnalytics })),
+);
+const FeedbackSupport = lazy(() =>
+  import("./admin-portal").then((m) => ({ default: m.FeedbackSupport })),
+);
+const FieldTrialAnalytics = lazy(() =>
+  import("./admin-portal").then((m) => ({ default: m.FieldTrialAnalytics })),
+);
+const HistoryPanel = lazy(() =>
+  import("./workspace").then((m) => ({ default: m.HistoryPanel })),
+);
+const WeeklyActivity = lazy(() =>
+  import("./workspace").then((m) => ({ default: m.WeeklyActivity })),
+);
+const QuickMessages = lazy(() =>
+  import("./communication-tools").then((m) => ({ default: m.QuickMessages })),
+);
+const WordAssistant = lazy(() =>
+  import("./communication-tools").then((m) => ({ default: m.WordAssistant })),
+);
+const SpeechSettings = lazy(() =>
+  import("./communication-tools").then((m) => ({ default: m.SpeechSettings })),
+);
 
 const guestNav = [
   "Home",
@@ -134,6 +173,9 @@ const publicNav = [
   "About",
   "Features",
   "How it works",
+  "Research",
+  "Resources",
+  "FAQ",
   "Team",
   "Contact",
   "Privacy",
@@ -164,22 +206,6 @@ const helpCards = [
     "The caregiver needs access to this same server and an accepted connection. Acknowledgment appears when the caregiver responds. Use your established emergency contact method for urgent help.",
   ],
 ];
-
-const PAGE_TITLES: Record<string, string> = {
-  Home: "BlinkVaani AI – Eye Blink to Text, Voice and Morse Code Communication",
-  About: "About Project | BlinkVaani AI",
-  Features: "Features | BlinkVaani AI",
-  "How it works": "How It Works | BlinkVaani AI",
-  Team: "Our Team | BlinkVaani AI",
-  Contact: "Contact | BlinkVaani AI",
-  Privacy: "Privacy & Terms | BlinkVaani AI",
-  "Sign in": "Sign in | BlinkVaani AI",
-  Register: "Create Account | BlinkVaani AI",
-  "Verify email": "Verify Email | BlinkVaani AI",
-  "Forgot password": "Forgot Password | BlinkVaani AI",
-  "Reset password": "Reset Password | BlinkVaani AI",
-  "Live demo": "Guest Communication Studio | BlinkVaani AI",
-};
 
 function when(t: number) {
   return new Date(t * 1000).toLocaleString();
@@ -214,6 +240,9 @@ function App() {
   const [morse, setMorse] = useState<Record<string, string>>(FALLBACK_MORSE),
     [backendStatus, setBackendStatus] = useState<BackendStatus>("connecting"),
     [teamAssets, setTeamAssets] = useState<TeamAssetMap>({}),
+    [siteUrl, setSiteUrl] = useState<string>(""),
+    [analyticsCfg, setAnalyticsCfg] = useState<AnalyticsConfig>({}),
+    [analyticsConsent, setAnalyticsConsentState] = useState(getAnalyticsConsent),
     [announcement, setAnnouncement] = useState(""),
     [maintenance, setMaintenance] = useState(false),
     [defaultLang, setDefaultLang] = useState("en-US"),
@@ -229,6 +258,13 @@ function App() {
       const d = await api("info");
       if (d.morse) setMorse(d.morse);
       setTeamAssets(d.team_assets || {});
+      if (d.site_url) setSiteUrl(d.site_url);
+      if (d.analytics) {
+        setAnalyticsCfg({
+          cloudflareToken: d.analytics.cloudflare_token || "",
+          ga4Id: d.analytics.ga4_id || "",
+        });
+      }
       setAnnouncement(d.announcement || "");
       setMaintenance(Boolean(d.maintenance));
       if (d.default_language) setDefaultLang(d.default_language);
@@ -338,19 +374,23 @@ function App() {
       : defaultLang;
   const t = (s: string) => localCopy(s, language);
 
-  useEffect(() => {
-    document.documentElement.lang = language;
-  }, [language]);
-
-  useEffect(() => {
-    document.title = PAGE_TITLES[page] || `${page} | BlinkVaani AI`;
-  }, [page]);
-
   const props = { prefs, portal, morse, notice, refresh, savePrefs };
+  const isResourceArticle = page.startsWith("Resource:");
+  const isPublicIndexable = publicNav.includes(page) || isResourceArticle;
   const isPublicLayout =
-    (publicNav.includes(page) ||
+    (isPublicIndexable ||
       (authNav.includes(page) && page !== "Onboarding")) &&
     !(role && page === "Live demo");
+
+  useEffect(() => {
+    if (!isPublicIndexable || analyticsConsent !== "granted") return;
+    initPublicAnalytics(analyticsCfg);
+    trackPublicEvent(
+      isResourceArticle ? "resource_article_view" : "public_page_view",
+      location.pathname,
+      analyticsCfg,
+    );
+  }, [page, isPublicIndexable, isResourceArticle, analyticsConsent, analyticsCfg]);
 
   const themeClasses =
     (prefs.dark ? " dark" : "") +
@@ -361,6 +401,12 @@ function App() {
   if (isPublicLayout) {
     return (
       <UILanguage.Provider value={language}>
+        <SeoHead
+          pageKey={page}
+          pathname={location.pathname}
+          siteUrl={siteUrl}
+          uiLanguage={language}
+        />
         <div className={"site" + themeClasses}>
           <a href="#main-content" className="skip-link">
             Skip to main content
@@ -398,6 +444,37 @@ function App() {
                 </button>
               </div>
             )}
+            {isPublicIndexable &&
+              analyticsConfigured(analyticsCfg) &&
+              analyticsConsent === "unset" && (
+                <div className="guest-banner" role="region" aria-label="Optional privacy analytics">
+                  <span>
+                    Allow anonymous public page analytics (camera frames, eye
+                    metrics, and private messages are never collected)?
+                  </span>
+                  <div className="buttons">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => {
+                        setAnalyticsConsent("granted");
+                        setAnalyticsConsentState("granted");
+                      }}
+                    >
+                      Allow anonymous stats
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnalyticsConsent("denied");
+                        setAnalyticsConsentState("denied");
+                      }}
+                    >
+                      Keep disabled
+                    </button>
+                  </div>
+                </div>
+              )}
             {authNav.includes(page) ? (
               <Auth key={page} page={page} {...props} />
             ) : (
@@ -410,6 +487,11 @@ function App() {
                 enabledLanguages={enabledLanguages}
                 savePrefs={savePrefs}
                 notice={notice}
+                onPublicCta={(eventName, path) => {
+                  if (analyticsConsent === "granted") {
+                    trackPublicEvent(eventName, path, analyticsCfg);
+                  }
+                }}
               />
             )}
           </main>
@@ -422,7 +504,7 @@ function App() {
   const allowed =
     nav.includes(page) ||
     (role === "admin" && page === "Logs and reports") ||
-    publicNav.includes(page) ||
+    isPublicIndexable ||
     (authNav.includes(page) && (page !== "Onboarding" || role === "user")) ||
     page === "Help" ||
     page === "Collect blink data" ||
@@ -440,6 +522,12 @@ function App() {
 
   return (
     <UILanguage.Provider value={language}>
+      <SeoHead
+        pageKey={page}
+        pathname={location.pathname}
+        siteUrl={siteUrl}
+        uiLanguage={language}
+      />
       <div className={"shell" + themeClasses}>
         <aside>
           <a
@@ -714,13 +802,21 @@ function App() {
                 </section>
               </>
             ) : (
-              <PortalPage
-                key={page}
-                page={page}
-                enabledLanguages={enabledLanguages}
-                onInfoRefresh={loadInfo}
-                {...props}
-              />
+              <Suspense
+                fallback={
+                  <div role="status" className="skeleton">
+                    {t("Opening workspace…")}
+                  </div>
+                }
+              >
+                <PortalPage
+                  key={page}
+                  page={page}
+                  enabledLanguages={enabledLanguages}
+                  onInfoRefresh={loadInfo}
+                  {...props}
+                />
+              </Suspense>
             )}
             <p className="prototype-note">
               {t(
@@ -733,7 +829,7 @@ function App() {
                 .map((n) => (
                   <a
                     key={n}
-                    href={"/" + (n === "How it works" ? "how-it-works" : n.toLowerCase())}
+                    href={PAGE_TO_PATH[n] || "/"}
                     onClick={(e) => {
                       e.preventDefault();
                       go(n);

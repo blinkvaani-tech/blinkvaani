@@ -1,4 +1,4 @@
-# BlinkVaani AI — Free Hybrid Cloud Deployment Guide (`https://blinkvaani.in`)
+# BlinkVaani AI — Free Hybrid Cloud Deployment Guide (`https://www.blinkvaani.in`)
 
 This guide documents deploying **BlinkVaani AI** using zero-monthly-cost free tiers within their published quotas, while keeping the local Windows Dlib application 100% functional.
 
@@ -103,12 +103,17 @@ Cloudflare's dashboard supports **either** **Workers Builds (`Create an app`)** 
 
 ---
 
-## Step 6 — Custom Domain (`blinkvaani.in`) & DNS Routing
+## Step 6 — Custom Domain (`https://www.blinkvaani.in`) & Canonical Redirects
 
-1. Add `blinkvaani.in` in Cloudflare and update the registrar's nameservers to the two Cloudflare nameservers.
-2. Under **Workers & Pages → blinkvaani → Custom domains**, add `blinkvaani.in` (and optionally redirect `www.blinkvaani.in` → `https://blinkvaani.in` via Cloudflare Redirect Rules).
-3. Cloudflare handles automatic TLS/HTTPS (`Full` or `Full (strict)` SSL/TLS).
-4. Submit `https://blinkvaani.in/sitemap.xml` in Google Search Console once DNS propagates.
+1. Add `blinkvaani.in` in Cloudflare and update the registrar's nameservers to the two Cloudflare nameservers (`desiree.ns.cloudflare.com` and `joaquin.ns.cloudflare.com`).
+2. Under **Workers & Pages → `blinkvaani` → Settings → Domains & Routes**, attach **`www.blinkvaani.in`** (primary canonical domain) and **`blinkvaani.in`** (after deleting registrar parking `A` records).
+3. Configure **Cloudflare Redirect Rules** (**Rules → Redirect Rules → Create rule**) at the domain level (rather than unsupported `_redirects` rules for hostnames) to enforce `301` redirects preserving paths & query strings to `https://www.blinkvaani.in`:
+   - Rule 1 (HTTP & apex to canonical HTTPS `www`):  
+     When `(http.host eq "blinkvaani.in") or (ssl eq false and http.host eq "www.blinkvaani.in")` → **Dynamic** `concat("https://www.blinkvaani.in", http.request.uri.path, len(http.request.uri.query) > 0 ? concat("?", http.request.uri.query) : "")` with Status **`301`**.
+   - Rule 2 (Optional `pages.dev` preview host redirect): Redirect `blinkvaani.pages.dev` → `https://www.blinkvaani.in` (`301`). *(In addition, `frontend/worker/index.ts` handles `blinkvaani.in`, HTTP, and `blinkvaani.pages.dev` `301` redirects at the Worker edge cleanly.)*
+4. Ensure **SSL/TLS → Overview** is set to **Full (strict)** (never Flexible).
+5. In Render (`blinkvaani-api` → **Environment**), keep `BLINKVAANI_SITE_URL=https://www.blinkvaani.in` and `BLINKVAANI_HOST=www.blinkvaani.in,blinkvaani.in`.
+6. Follow [SEARCH-CONSOLE-SETUP.md](SEARCH-CONSOLE-SETUP.md) to verify `blinkvaani.in` / `www.blinkvaani.in` and submit **`https://www.blinkvaani.in/sitemap.xml`**.
 
 ---
 
@@ -122,8 +127,8 @@ Cloudflare's dashboard supports **either** **Workers Builds (`Create an app`)** 
 
 ## Production Verification Checklist
 
-- [ ] `https://blinkvaani.in/` loads cleanly with homepage hero, interactive Morse demo, team profiles, and footer.
-- [ ] `https://blinkvaani.in/sitemap.xml` and `/robots.txt` list only the 7 public routes and exclude `/guest`, `/login`, and `/api/`.
+- [ ] `https://www.blinkvaani.in/` loads cleanly with homepage hero, interactive Morse demo, team profiles, and footer (and `https://blinkvaani.in/` redirects `301` to `https://www.blinkvaani.in/`).
+- [ ] `https://www.blinkvaani.in/sitemap.xml` lists all 15 canonical public routes and `/robots.txt` excludes `/api/`, while auth/guest/portal pages carry `noindex, nofollow` and `X-Robots-Tag`.
 - [ ] Cold-start wake state shows graceful non-blocking banner while Guest manual Morse works immediately.
 - [ ] Clicking **Try as Guest** opens `/guest`, allows manual Morse and browser MediaPipe webcam (`getUserMedia`) without login, and stores nothing on the server.
 - [ ] Registering a user delivers a verification code via **Resend**, signing in redirects to `/#Dashboard`, and saving messages/calibration persists across sign-out/sign-in in Neon PostgreSQL.

@@ -62,7 +62,7 @@ async function main() {
   // 1. Public Homepage loads without dashboard sidebar & renders key sections
   await page.goto(base + "/");
   await expect(
-    page.getByRole("heading", { name: "Your Eyes. Your Voice." }),
+    page.getByRole("heading", { name: "AI-Powered Eye-Blink Communication" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Let's Start →" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Try as Guest" }).first()).toBeVisible();
@@ -90,14 +90,18 @@ async function main() {
   await themeBtn.click();
   await expect(themeBtn).toContainText("Light");
 
-  // 2. All 7 Public Routes & Browser Back/Forward + Accessibility + Mobile layout
+  // 2. All Public Routes & Browser Back/Forward + Accessibility + Mobile layout
   const publicRoutes = [
-    ["/", "Your Eyes. Your Voice."],
+    ["/", /AI-Powered Eye-Blink Communication/],
     ["/about", /Decoding of Morse Code/],
     ["/features", /Capabilities Designed Around Usability/],
     ["/how-it-works", "How BlinkVaani Works"],
+    ["/research", /Machine Learning & Eye-Blink Research/],
+    ["/resources", /Educational Guides/],
+    ["/resources/eye-aspect-ratio-explained", /Eye Aspect Ratio/],
+    ["/faq", "Frequently Asked Questions"],
     ["/team", /Our Team & Guidance/],
-    ["/contact", "Get in Touch"],
+    ["/contact", /Get in Touch/],
     ["/privacy", /Data Protection, Consent/],
   ];
 
@@ -130,11 +134,12 @@ async function main() {
   await expect(page.getByText("Academic Details", { exact: true })).toBeVisible();
   await expect(page.getByText("Guest Access Details", { exact: true })).toBeVisible();
 
-  // Click through nav links and verify Back/Forward navigation
+  // Click through nav links and verify Back/Forward navigation + live client SEO head updates
   await page.goto(base + "/");
   await page.locator("#public-primary-nav").getByRole("link", { name: "Team" }).click();
   await expect(page).toHaveURL(base + "/team");
   await expect(page.locator("h1")).toContainText("Our Team");
+  await expect(page).toHaveTitle("Meet Our Team & Project Guide | BlinkVaani AI");
   await page.goBack();
   await expect(page).toHaveURL(base + "/");
   await page.goForward();
@@ -250,7 +255,7 @@ with db() as c:
   await up.getByRole("button", { name: "Save", exact: true }).click();
   await expect(up.getByText("Saved to your private history.")).toBeVisible();
   await up.getByRole("button", { name: "Sign out" }).click();
-  await expect(up.getByRole("heading", { name: "Your Eyes. Your Voice." })).toBeVisible();
+  await expect(up.getByRole("heading", { name: /AI-Powered Eye-Blink Communication/ })).toBeVisible();
   await up.goto(base + "/login");
   await up.getByLabel("Email", { exact: true }).fill("ruser@example.test");
   await up.getByLabel("Password", { exact: true }).fill("role-test-password-1");

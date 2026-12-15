@@ -6,6 +6,11 @@ import {
   TeamMember,
 } from "./team-config";
 import {
+  FAQ_ITEMS,
+  RESOURCE_ARTICLES,
+  ResourceArticle,
+} from "./seo-config";
+import {
   api,
   Portal,
   Prefs,
@@ -25,6 +30,8 @@ export const PUBLIC_NAV_ITEMS: Array<{
   { page: "About", path: "/about", label: "About" },
   { page: "Features", path: "/features", label: "Features" },
   { page: "How it works", path: "/how-it-works", label: "How it works" },
+  { page: "Research", path: "/research", label: "Research" },
+  { page: "Resources", path: "/resources", label: "Resources" },
   { page: "Team", path: "/team", label: "Team" },
   { page: "Contact", path: "/contact", label: "Contact" },
 ];
@@ -38,6 +45,10 @@ type PublicProps = {
   enabledLanguages: string[];
   savePrefs: (p: Prefs) => Promise<boolean>;
   notice: (s: string) => void;
+  onPublicCta?: (
+    event: "cta_lets_start" | "cta_try_guest" | "cta_register",
+    path: string,
+  ) => void;
 };
 
 function navClick(
@@ -71,34 +82,47 @@ export function BrandLogoMark() {
 
 function Portrait({
   src,
+  legacySrc,
   alt,
   initials,
   available,
   className = "pub-portrait",
   fallbackClass = "pub-avatar-placeholder",
+  width = 88,
+  height = 88,
 }: {
   src: string;
+  legacySrc?: string;
   alt: string;
   initials: string;
   available?: boolean;
   className?: string;
   fallbackClass?: string;
+  width?: number;
+  height?: number;
 }) {
-  const [broken, setBroken] = useState(false);
-  if (!available || broken) {
+  const [stage, setStage] = useState<"primary" | "legacy" | "broken">("primary");
+  if (!available || stage === "broken") {
     return (
       <div className={fallbackClass} role="img" aria-label={alt}>
         <span aria-hidden="true">{initials}</span>
       </div>
     );
   }
+  const activeSrc = stage === "legacy" && legacySrc ? legacySrc : src;
   return (
     <img
-      src={src}
+      src={activeSrc}
       alt={alt}
+      width={width}
+      height={height}
       className={className}
       loading="lazy"
-      onError={() => setBroken(true)}
+      decoding="async"
+      onError={() => {
+        if (stage === "primary" && legacySrc) setStage("legacy");
+        else setStage("broken");
+      }}
     />
   );
 }
@@ -245,8 +269,8 @@ export function PublicFooter() {
             {ACADEMIC_INFO.academicYear}
           </p>
           <p className="pub-hero-note">
-            Academic assistive prototype · For emergencies, use your established
-            emergency contact.
+            Academic assistive prototype · Official canonical site:{" "}
+            <a href="https://www.blinkvaani.in/">www.blinkvaani.in</a>
           </p>
         </div>
 
@@ -257,6 +281,7 @@ export function PublicFooter() {
             ["About", "/about"],
             ["Features", "/features"],
             ["How it works", "/how-it-works"],
+            ["Research", "/research"],
             ["Team", "/team"],
           ].map(([target, path]) => (
             <a
@@ -270,7 +295,34 @@ export function PublicFooter() {
         </div>
 
         <div className="pub-footer-links">
-          <strong>Connect & Access</strong>
+          <strong>Resources &amp; FAQ</strong>
+          {[
+            ["Resources", "/resources", "All Guides & Articles"],
+            ["FAQ", "/faq", "Frequently Asked Questions"],
+            [
+              "Resource:how-eye-blink-communication-works",
+              "/resources/how-eye-blink-communication-works",
+              "How Eye-Blink Works",
+            ],
+            [
+              "Resource:eye-aspect-ratio-explained",
+              "/resources/eye-aspect-ratio-explained",
+              "Eye Aspect Ratio (EAR)",
+            ],
+            [
+              "Resource:mediapipe-vs-dlib-eye-tracking",
+              "/resources/mediapipe-vs-dlib-eye-tracking",
+              "MediaPipe vs Dlib",
+            ],
+          ].map(([target, path, text]) => (
+            <a key={path} href={path} onClick={(e) => navClick(e, target)}>
+              {text}
+            </a>
+          ))}
+        </div>
+
+        <div className="pub-footer-links">
+          <strong>Connect &amp; Access</strong>
           {[
             ["Contact", "/contact"],
             ["Privacy & Terms", "/privacy"],
@@ -304,7 +356,13 @@ export function PublicFooter() {
   );
 }
 
-function Breadcrumbs({ current }: { current: string }) {
+function Breadcrumbs({
+  current,
+  parent,
+}: {
+  current: string;
+  parent?: { label: string; path: string; pageKey: string };
+}) {
   return (
     <nav className="pub-breadcrumb" aria-label="Breadcrumb">
       <ol>
@@ -313,6 +371,13 @@ function Breadcrumbs({ current }: { current: string }) {
             Home
           </a>
         </li>
+        {parent && (
+          <li>
+            <a href={parent.path} onClick={(e) => navClick(e, parent.pageKey)}>
+              {parent.label}
+            </a>
+          </li>
+        )}
         <li aria-current="page">{current}</li>
       </ol>
     </nav>
@@ -582,7 +647,8 @@ function TeamMemberCard({
     <article className="pub-card team-card">
       <Portrait
         src={member.photo}
-        alt={`Portrait of ${member.name}`}
+        legacySrc={member.legacyPhoto}
+        alt={`${member.name} — ${member.department}, ${ACADEMIC_INFO.applicationName}`}
         initials={member.initials}
         available={available}
       />
@@ -641,7 +707,8 @@ function GuideDetailsCard({ teamAssets }: { teamAssets: TeamAssetMap }) {
       <div className="pub-college-banner">
         <Portrait
           src={PROJECT_GUIDE.photo}
-          alt={`Portrait of ${PROJECT_GUIDE.name}`}
+          legacySrc={PROJECT_GUIDE.legacyPhoto}
+          alt={`${PROJECT_GUIDE.name} — ${PROJECT_GUIDE.designation}, ${PROJECT_GUIDE.college}`}
           initials={PROJECT_GUIDE.initials}
           available={teamAssets.guide}
         />
@@ -880,6 +947,7 @@ export function PublicPageView({
   morse,
   teamAssets,
   notice,
+  onPublicCta,
 }: PublicProps) {
   const language = React.useContext(UILanguage);
   const t = (s: string) => localCopy(s, language);
@@ -921,48 +989,54 @@ export function PublicPageView({
               <span className="pulse-dot" aria-hidden="true">
                 ●
               </span>{" "}
-              AI-Powered Assistive Communication
+              BlinkVaani AI · Your Eyes. Your Voice.
             </span>
             <h1 id="hero-heading">
-              Your Eyes.{" "}
-              <span className="pub-hero-accent">Your Voice.</span>
+              AI-Powered{" "}
+              <span className="pub-hero-accent">Eye-Blink Communication</span>
             </h1>
             <p className="pub-hero-sub">
-              Transform intentional eye blinks into clear text, spoken speech,
-              and caregiver alerts using computer vision, machine learning, and
-              Morse code — right from an ordinary webcam.
+              BlinkVaani AI converts intentional eye blinks into text and speech
+              using computer vision, machine learning and Morse code, helping
+              people explore alternative ways to communicate.
             </p>
             <div className="pub-cta-row">
               <a
                 href={letsStartHref}
                 className="pub-btn-primary"
-                onClick={(e) => navClick(e, letsStartTarget)}
+                onClick={(e) => {
+                  onPublicCta?.("cta_lets_start", "/");
+                  navClick(e, letsStartTarget);
+                }}
               >
                 {portal ? "Go to Dashboard →" : "Let's Start →"}
               </a>
               <a
                 href="/guest"
                 className="pub-btn-secondary"
-                onClick={(e) => navClick(e, "Live demo", true)}
+                onClick={(e) => {
+                  onPublicCta?.("cta_try_guest", "/");
+                  navClick(e, "Live demo", true);
+                }}
               >
                 Try as Guest
               </a>
             </div>
             <p className="pub-hero-note">
-              No account required to try the communication demo.
+              Your Eyes. Your Voice. · Academic assistive communication prototype — no account required to try Guest Mode.
             </p>
 
             <div className="pub-stat-strip">
               <div className="pub-stat-pill">
                 <strong>68 Landmarks</strong>
-                <span>Dlib EAR Vision</span>
+                <span>Dlib + MediaPipe Vision</span>
               </div>
               <div className="pub-stat-pill">
                 <strong>3 Languages</strong>
                 <span>EN · HI · MR Voices</span>
               </div>
               <div className="pub-stat-pill">
-                <strong>100% Local</strong>
+                <strong>On-Device Privacy</strong>
                 <span>Zero Video Recording</span>
               </div>
             </div>
@@ -1166,36 +1240,101 @@ export function PublicPageView({
           <AcademicDetailsCard teamAssets={teamAssets} />
         </section>
 
+        {/* Practical Use Cases & ML Research Contribution */}
+        <section className="pub-section" aria-labelledby="research-home-heading">
+          <div className="row">
+            <div className="pub-section-head" style={{ marginBottom: 14 }}>
+              <span className="pub-kicker">Technology &amp; Research</span>
+              <h2 id="research-home-heading">Machine learning &amp; real-world assistive use cases</h2>
+            </div>
+            <a
+              href="/research"
+              className="pub-btn-outline"
+              onClick={(e) => navClick(e, "Research")}
+            >
+              Read ML Methodology →
+            </a>
+          </div>
+          <div className="pub-grid-2">
+            <article className="pub-card">
+              <h3>Hybrid Computer Vision Stack</h3>
+              <p>
+                Built with Python, FastAPI, OpenCV, Dlib, MediaPipe WebAssembly,
+                React 19, scikit-learn, and Neon PostgreSQL. Desktop deployments
+                process localhost frames using Dlib's 68-landmark detector, while
+                online visitors use browser-local MediaPipe Face Landmarker.
+              </p>
+              <a href="/features" onClick={(e) => navClick(e, "Features")}>
+                Explore all capabilities →
+              </a>
+            </article>
+            <article className="pub-card">
+              <h3>Participant-Separated ML Validation</h3>
+              <p>
+                Compares Logistic Regression, SVM, Decision Tree, Random Forest,
+                and Gradient Boosting across 11 EAR and velocity features using
+                participant-grouped evaluation and rules-based confidence fallback.
+              </p>
+              <a href="/research" onClick={(e) => navClick(e, "Research")}>
+                Inspect research methodology →
+              </a>
+            </article>
+          </div>
+        </section>
+
+        {/* Educational Guides */}
+        <section className="pub-section" aria-labelledby="guides-home-heading">
+          <div className="row">
+            <div className="pub-section-head" style={{ marginBottom: 14 }}>
+              <span className="pub-kicker">Guides &amp; Documentation</span>
+              <h2 id="guides-home-heading">Learn eye-blink Morse communication</h2>
+            </div>
+            <a
+              href="/resources"
+              className="pub-btn-outline"
+              onClick={(e) => navClick(e, "Resources")}
+            >
+              View All Guides →
+            </a>
+          </div>
+          <div className="pub-grid-3">
+            {RESOURCE_ARTICLES.slice(0, 3).map((article) => (
+              <article className="pub-card" key={article.slug}>
+                <span className="pub-kicker">{article.kicker}</span>
+                <h3>{article.title}</h3>
+                <p>{article.summary}</p>
+                <a
+                  href={article.path}
+                  onClick={(e) => navClick(e, article.pageKey)}
+                >
+                  Read guide ({article.readMinutes} min) →
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+
         {/* FAQ */}
         <section className="pub-section pub-faq" aria-labelledby="faq-heading">
-          <div className="pub-section-head">
-            <span className="pub-kicker">FAQ</span>
-            <h2 id="faq-heading">Frequently asked questions</h2>
+          <div className="row">
+            <div className="pub-section-head" style={{ marginBottom: 14 }}>
+              <span className="pub-kicker">FAQ</span>
+              <h2 id="faq-heading">Frequently asked questions</h2>
+            </div>
+            <a
+              href="/faq"
+              className="pub-btn-outline"
+              onClick={(e) => navClick(e, "FAQ")}
+            >
+              View All Questions →
+            </a>
           </div>
-          <details>
-            <summary>Can I try BlinkVaani without creating an account?</summary>
-            <p>
-              Yes. Click Try as Guest to open the communication workspace immediately
-              without email or password. Your guest draft stays temporary in your
-              browser.
-            </p>
-          </details>
-          <details>
-            <summary>Are camera frames uploaded or stored on a server?</summary>
-            <p>
-              No. Live webcam detection runs locally on your device without video
-              storage. Remote hosted mode keeps webcam access disabled for privacy
-              while supporting manual Morse, virtual keyboard, prediction, and speech.
-            </p>
-          </details>
-          <details>
-            <summary>Which languages are supported?</summary>
-            <p>
-              Interface navigation, accessibility prompts, and quick phrases work in
-              English (<code>en-US</code>), Hindi (<code>hi-IN</code>), and Marathi (
-              <code>mr-IN</code>).
-            </p>
-          </details>
+          {FAQ_ITEMS.slice(0, 3).map((item) => (
+            <details key={item.question}>
+              <summary>{item.question}</summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
         </section>
 
         {/* Final CTA */}
@@ -1209,14 +1348,20 @@ export function PublicPageView({
             <a
               href={letsStartHref}
               className="pub-btn-primary"
-              onClick={(e) => navClick(e, letsStartTarget)}
+              onClick={(e) => {
+                onPublicCta?.("cta_lets_start", "/");
+                navClick(e, letsStartTarget);
+              }}
             >
               {portal ? "Open Dashboard →" : "Let's Start →"}
             </a>
             <a
               href="/guest"
               className="pub-btn-secondary"
-              onClick={(e) => navClick(e, "Live demo", true)}
+              onClick={(e) => {
+                onPublicCta?.("cta_try_guest", "/");
+                navClick(e, "Live demo", true);
+              }}
             >
               Try as Guest
             </a>
@@ -1586,6 +1731,213 @@ export function PublicPageView({
             </div>
           </article>
         </div>
+      </>
+    );
+  }
+
+  if (page === "Research") {
+    return (
+      <>
+        <Breadcrumbs current="Research & ML" />
+        <header className="pub-page-head">
+          <span className="pub-kicker">Academic Machine Learning Study</span>
+          <h1>Machine Learning &amp; Eye-Blink Research Methodology</h1>
+          <p className="pub-lead">
+            Participant-grouped blink classification combining 11 extracted Eye Aspect
+            Ratio and velocity features with safety gating and timing rules fallback.
+          </p>
+        </header>
+
+        <div className="pub-grid-2">
+          <article className="pub-card">
+            <h2>11 Extracted Blink Features</h2>
+            <p>
+              Each completed eye closure yields 11 scalar metrics without storing
+              camera pixels: duration, minimum EAR, mean EAR, maximum EAR, standard
+              deviation, left ratio, right ratio, symmetry, closure speed, reopening
+              speed, and frame sample count.
+            </p>
+          </article>
+          <article className="pub-card">
+            <h2>Models Compared Under GroupKFold</h2>
+            <p>
+              The administrator training studio evaluates Logistic Regression,
+              Linear SVM, Decision Tree, Random Forest, Gradient Boosting, and
+              optional XGBoost using participant-grouped splits so one person's blinks
+              never leak across training and test folds.
+            </p>
+          </article>
+          <article className="pub-card">
+            <h2>Safety Gating &amp; Rules Fallback</h2>
+            <p>
+              Active desktop models require prediction probability at or above{" "}
+              <code>0.70</code>; ambiguous events route back to calibrated duration
+              thresholds or flag as uncertain. Administrators can revert to timing
+              rules cleanly in one action.
+            </p>
+          </article>
+          <article className="pub-card">
+            <h2>Dlib vs MediaPipe Feature Domain Separation</h2>
+            <p>
+              Dlib 68-point desktop predictors and MediaPipe WebAssembly face meshes
+              differ in landmark geometry. Online browser sessions use calibrated
+              MediaPipe rules unless an independently validated MediaPipe model is
+              approved.
+            </p>
+          </article>
+        </div>
+
+        <article className="pub-card" style={{ marginTop: 20 }}>
+          <span className="pub-kicker">Field Trials &amp; Scope</span>
+          <h2>Academic Prototype Statement</h2>
+          <p>
+            Signed-in users may record structured Morse practice sessions and field
+            trial logs under explicit research consent. BlinkVaani AI does not report
+            unverified clinical effectiveness claims or synthetic accuracy figures.
+          </p>
+          <div className="pub-cta-row">
+            <a
+              href="/how-it-works"
+              className="pub-btn-primary"
+              onClick={(e) => navClick(e, "How it works")}
+            >
+              Inspect Interactive Pipeline →
+            </a>
+            <a
+              href="/resources/mediapipe-vs-dlib-eye-tracking"
+              className="pub-btn-outline"
+              onClick={(e) => navClick(e, "Resource:mediapipe-vs-dlib-eye-tracking")}
+            >
+              Read MediaPipe vs Dlib Guide
+            </a>
+          </div>
+        </article>
+      </>
+    );
+  }
+
+  if (page === "Resources") {
+    return (
+      <>
+        <Breadcrumbs current="Resources" />
+        <header className="pub-page-head">
+          <span className="pub-kicker">Technical Guides</span>
+          <h1>Educational Guides &amp; Assistive AI Resources</h1>
+          <p className="pub-lead">
+            Original guides written by the BlinkVaani AI engineering team covering
+            blink communication fundamentals, EAR formulas, Morse design, and privacy.
+          </p>
+        </header>
+        <div className="pub-grid-2">
+          {RESOURCE_ARTICLES.map((article: ResourceArticle) => (
+            <article className="pub-card" key={article.slug}>
+              <span className="pub-kicker">
+                {article.kicker} · {article.readMinutes} min read
+              </span>
+              <h2>{article.title}</h2>
+              <p>{article.summary}</p>
+              <p className="pub-hero-note">
+                By {article.author} · Updated {article.updatedAt}
+              </p>
+              <a
+                href={article.path}
+                className="pub-btn-outline"
+                onClick={(e) => navClick(e, article.pageKey)}
+              >
+                Read article →
+              </a>
+            </article>
+          ))}
+        </div>
+        <GuestAccessCard />
+      </>
+    );
+  }
+
+  if (page.startsWith("Resource:")) {
+    const slug = page.slice("Resource:".length);
+    const article =
+      RESOURCE_ARTICLES.find((a) => a.slug === slug) || RESOURCE_ARTICLES[0];
+    return (
+      <>
+        <Breadcrumbs
+          current={article.title}
+          parent={{ label: "Resources", path: "/resources", pageKey: "Resources" }}
+        />
+        <article className="pub-page-head">
+          <span className="pub-kicker">
+            {article.kicker} · {article.readMinutes} min read
+          </span>
+          <h1>{article.title}</h1>
+          <p className="pub-lead">{article.summary}</p>
+          <p className="pub-hero-note">
+            Author: {article.author} · Published {article.publishedAt} · Updated{" "}
+            {article.updatedAt}
+          </p>
+        </article>
+        <div className="pub-grid-2">
+          {article.sections.map((sec) => (
+            <section className="pub-card" key={sec.heading}>
+              <h2>{sec.heading}</h2>
+              {sec.paragraphs.map((para) => (
+                <p key={para}>{para}</p>
+              ))}
+            </section>
+          ))}
+        </div>
+        <section className="pub-card" style={{ marginTop: 20 }}>
+          <h2>Related BlinkVaani Pages</h2>
+          <div className="pub-cta-row">
+            {article.relatedPaths.map((rel) => {
+              const targetKey =
+                rel.path === "/guest"
+                  ? "Live demo"
+                  : rel.path.startsWith("/resources/")
+                    ? "Resource:" + rel.path.slice("/resources/".length)
+                    : PUBLIC_NAV_ITEMS.find((i) => i.path === rel.path)?.page ||
+                      (rel.path === "/faq"
+                        ? "FAQ"
+                        : rel.path === "/privacy"
+                          ? "Privacy"
+                          : "Home");
+              return (
+                <a
+                  key={rel.path}
+                  href={rel.path}
+                  className="pub-btn-outline"
+                  onClick={(e) => navClick(e, targetKey, rel.path === "/guest")}
+                >
+                  {rel.label} →
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  if (page === "FAQ") {
+    return (
+      <>
+        <Breadcrumbs current="FAQ" />
+        <header className="pub-page-head">
+          <span className="pub-kicker">Help &amp; Questions</span>
+          <h1>Frequently Asked Questions</h1>
+          <p className="pub-lead">
+            Clear answers about BlinkVaani AI guest demo access, on-device camera
+            privacy, Morse calibration, supported languages, and academic scope.
+          </p>
+        </header>
+        <section className="pub-section pub-faq" style={{ marginTop: 12 }}>
+          {FAQ_ITEMS.map((item) => (
+            <details key={item.question} open>
+              <summary>{item.question}</summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
+        </section>
+        <GuestAccessCard />
       </>
     );
   }

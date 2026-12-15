@@ -26,8 +26,8 @@ class PublicWebAndHostingTests(unittest.TestCase):
             patch.dict(
                 os.environ,
                 {
-                    "BLINKVAANI_SITE_URL": "https://blinkvaani.in",
-                    "BLINKVAANI_HOST": "blinkvaani.in,www.blinkvaani.in",
+                    "BLINKVAANI_SITE_URL": "https://www.blinkvaani.in",
+                    "BLINKVAANI_HOST": "www.blinkvaani.in,blinkvaani.in",
                 },
             )
         )
@@ -38,13 +38,36 @@ class PublicWebAndHostingTests(unittest.TestCase):
 
     def test_public_routes_seo_metadata_and_noindex_pages(self):
         public_paths = [
-            ("/", "BlinkVaani AI – Eye Blink to Text, Voice and Morse Code Communication"),
-            ("/about", "About Project | BlinkVaani AI"),
-            ("/features", "Features | BlinkVaani AI"),
-            ("/how-it-works", "How It Works | BlinkVaani AI"),
-            ("/team", "Our Team | BlinkVaani AI"),
-            ("/contact", "Contact | BlinkVaani AI"),
-            ("/privacy", "Privacy & Terms | BlinkVaani AI"),
+            ("/", "BlinkVaani AI – Eye Blink to Text & Voice Communication"),
+            ("/about", "About BlinkVaani AI | Eye-Blink Communication Project"),
+            ("/features", "Eye-Blink Communication Features | BlinkVaani AI"),
+            ("/how-it-works", "How Eye-Blink Morse Code Communication Works | BlinkVaani AI"),
+            ("/research", "Machine Learning & Eye-Blink Research | BlinkVaani AI"),
+            ("/resources", "Eye-Blink Communication Guides & Resources | BlinkVaani AI"),
+            (
+                "/resources/how-eye-blink-communication-works",
+                "How Eye-Blink Communication Works | BlinkVaani AI Guide",
+            ),
+            (
+                "/resources/eye-aspect-ratio-explained",
+                "Eye Aspect Ratio (EAR) Blink Detection Explained | BlinkVaani AI",
+            ),
+            (
+                "/resources/morse-code-for-eye-blinks",
+                "Morse Code Eye-Blink Communication Guide | BlinkVaani AI",
+            ),
+            (
+                "/resources/mediapipe-vs-dlib-eye-tracking",
+                "MediaPipe vs Dlib Eye-Blink Detection | BlinkVaani AI",
+            ),
+            (
+                "/resources/privacy-in-browser-computer-vision",
+                "Privacy in Browser Eye-Blink Computer Vision | BlinkVaani AI",
+            ),
+            ("/team", "Meet Our Team & Project Guide | BlinkVaani AI"),
+            ("/faq", "Eye-Blink Communication FAQ | BlinkVaani AI"),
+            ("/contact", "Contact BlinkVaani AI | Feedback & Project Inquiries"),
+            ("/privacy", "Privacy Policy, Consent & Terms | BlinkVaani AI"),
         ]
         seen_titles = set()
         for path, expected_title in public_paths:
@@ -53,57 +76,62 @@ class PublicWebAndHostingTests(unittest.TestCase):
             body = resp.text
             self.assertIn(f"<title>{html.escape(expected_title)}</title>", body)
             self.assertIn('<meta name="robots" content="index, follow" />', body)
-            self.assertIn(f'<link rel="canonical" href="https://blinkvaani.in{path}" />', body)
+            self.assertIn(f'<link rel="canonical" href="https://www.blinkvaani.in{path}" />', body)
             self.assertIn('<meta name="description"', body)
             self.assertIn('<meta property="og:title"', body)
-            self.assertIn("<noscript>", body)
-            self.assertIn("Your Eyes. Your Voice." if path == "/" else "BlinkVaani", body)
+            self.assertIn('<meta property="og:image" content="https://www.blinkvaani.in/og-image.png"', body)
+            self.assertIn("<h1>", body)
             seen_titles.add(expected_title)
-        self.assertEqual(len(seen_titles), 7)
-        self.assertEqual(self.client.get("/research").status_code, 404)
+        self.assertEqual(len(seen_titles), 15)
 
         home = self.client.get("/").text
         self.assertIn('"@type": "Organization"', home)
         self.assertIn('"@type": "WebSite"', home)
+        self.assertIn('"@type": "SoftwareApplication"', home)
+        self.assertIn("AI-Powered Eye-Blink Communication", home)
+
+        faq = self.client.get("/faq").text
+        self.assertIn('"@type": "FAQPage"', faq)
+
+        article = self.client.get("/resources/eye-aspect-ratio-explained").text
+        self.assertIn('"@type": "Article"', article)
+
+        not_found = self.client.get("/unknown-missing-seo-route")
+        self.assertEqual(not_found.status_code, 404)
+        self.assertEqual(not_found.headers.get("x-robots-tag"), "noindex, nofollow")
+        self.assertIn("noindex, nofollow", not_found.text)
 
         for private_path in ("/login", "/register", "/guest", "/forgot-password", "/dashboard", "/caregiver", "/admin"):
             resp = self.client.get(private_path)
             self.assertEqual(resp.status_code, 200, private_path)
             self.assertIn('<meta name="robots" content="noindex, nofollow" />', resp.text)
+            self.assertEqual(resp.headers.get("x-robots-tag"), "noindex, nofollow")
 
     def test_robots_and_sitemap_exclude_private_routes(self):
         robots = self.client.get("/robots.txt")
         self.assertEqual(robots.status_code, 200)
-        self.assertIn("Allow: /team", robots.text)
+        self.assertIn("Allow: /", robots.text)
         self.assertIn("Disallow: /api/", robots.text)
-        self.assertIn("Disallow: /guest", robots.text)
-        self.assertIn("Disallow: /dashboard", robots.text)
-        self.assertIn("Disallow: /caregiver", robots.text)
-        self.assertIn("Disallow: /admin", robots.text)
-        self.assertIn("Sitemap: https://blinkvaani.in/sitemap.xml", robots.text)
+        self.assertNotIn("Disallow: /login", robots.text)
+        self.assertIn("Sitemap: https://www.blinkvaani.in/sitemap.xml", robots.text)
 
         sitemap = self.client.get("/sitemap.xml")
         self.assertEqual(sitemap.status_code, 200)
         root = ET.fromstring(sitemap.text)
         ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text for el in root.findall("s:url/s:loc", ns)]
-        self.assertEqual(
-            locs,
-            [
-                "https://blinkvaani.in/",
-                "https://blinkvaani.in/about",
-                "https://blinkvaani.in/features",
-                "https://blinkvaani.in/how-it-works",
-                "https://blinkvaani.in/team",
-                "https://blinkvaani.in/contact",
-                "https://blinkvaani.in/privacy",
-            ],
-        )
+        self.assertEqual(len(locs), 15)
+        self.assertIn("https://www.blinkvaani.in/", locs)
+        self.assertIn("https://www.blinkvaani.in/research", locs)
+        self.assertIn("https://www.blinkvaani.in/resources", locs)
+        self.assertIn("https://www.blinkvaani.in/faq", locs)
+        for excluded in ("/login", "/register", "/guest", "/dashboard", "/caregiver", "/admin", "/api"):
+            self.assertFalse(any(excluded in u for u in locs), excluded)
 
     def test_configured_domain_host_and_origin_enforcement(self):
         ok = self.client.get("/api/info", headers={"Host": "blinkvaani.in"})
         self.assertEqual(ok.status_code, 200)
-        self.assertEqual(ok.json()["site_url"], "https://blinkvaani.in")
+        self.assertEqual(ok.json()["site_url"], "https://www.blinkvaani.in")
 
         www_ok = self.client.get("/api/info", headers={"Host": "www.blinkvaani.in"})
         self.assertEqual(www_ok.status_code, 200)

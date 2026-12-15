@@ -43,7 +43,7 @@ async function main() {
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(base);
   await expect(
-    page.getByRole("heading", { name: "Your Eyes. Your Voice." }),
+    page.getByRole("heading", { name: /AI-Powered Eye-Blink Communication/ }),
   ).toBeVisible();
   await shot(page, "01-home");
   await page.getByRole("link", { name: "Try as Guest" }).first().click();

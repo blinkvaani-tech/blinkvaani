@@ -7,9 +7,10 @@ export type TeamMember = {
   department: string;
   academicYear: string;
   photo: string;
-  bio?: string;
-  responsibilities?: string[];
-  skills?: string[];
+  legacyPhoto: string;
+  bio: string;
+  responsibilities: string[];
+  skills: string[];
   github?: string;
   linkedin?: string;
   email?: string;
@@ -24,7 +25,8 @@ export type ProjectGuide = {
   college: string;
   university: string;
   photo: string;
-  bio?: string;
+  legacyPhoto: string;
+  bio: string;
   github?: string;
   linkedin?: string;
   email?: string;
@@ -41,7 +43,9 @@ export const ACADEMIC_INFO = {
   college: "Sharadchandra Pawar College of Engineering and Technology",
   collegeLocation: "Someshwarnagar, Baramati",
   collegeLogo: "/assets/college-logo.webp",
-  domain: "https://blinkvaani.in",
+  domain: "https://www.blinkvaani.in",
+  apexDomain: "https://blinkvaani.in",
+  repositoryUrl: "https://github.com/blinkvaani-tech/blinkvaani",
 };
 
 /**
@@ -58,9 +62,14 @@ export const TEAM_MEMBERS: TeamMember[] = [
     role: "Project Team Member",
     department: "Computer Engineering",
     academicYear: "2026–2027",
-    photo: "/assets/team/bhumika.webp",
-    responsibilities: [],
-    skills: [],
+    photo: "/assets/team/chavan-bhumika.webp",
+    legacyPhoto: "/assets/team/bhumika.webp",
+    bio: "Final-year Computer Engineering student working on machine learning classification pipelines, administrator portal workflows, and dataset evaluation.",
+    responsibilities: [
+      "Blink feature extraction & ML model comparison (LR, SVM, Decision Tree, Random Forest)",
+      "Administrator analytics, dataset validation, and role governance",
+    ],
+    skills: ["Python", "scikit-learn", "FastAPI", "PostgreSQL"],
   },
   {
     id: "trupti",
@@ -70,9 +79,14 @@ export const TEAM_MEMBERS: TeamMember[] = [
     role: "Project Team Member",
     department: "Computer Engineering",
     academicYear: "2026–2027",
-    photo: "/assets/team/trupti.webp",
-    responsibilities: [],
-    skills: [],
+    photo: "/assets/team/jadhav-trupti.webp",
+    legacyPhoto: "/assets/team/trupti.webp",
+    bio: "Final-year Computer Engineering student focused on computer vision eye-landmark detection, calibration workflows, and accessible frontend interaction.",
+    responsibilities: [
+      "Facial landmark EAR measurement and calibration workflows",
+      "Multilingual voice interface, virtual keyboard, and guest communication studio",
+    ],
+    skills: ["React", "TypeScript", "OpenCV", "MediaPipe", "Dlib"],
   },
   {
     id: "bhagyashree",
@@ -82,9 +96,14 @@ export const TEAM_MEMBERS: TeamMember[] = [
     role: "Project Team Member",
     department: "Computer Engineering",
     academicYear: "2026–2027",
-    photo: "/assets/team/bhagyashree.webp",
-    responsibilities: [],
-    skills: [],
+    photo: "/assets/team/bengare-bhagyashree.webp",
+    legacyPhoto: "/assets/team/bhagyashree.webp",
+    bio: "Final-year Computer Engineering student contributing to Morse decoding state machines, caregiver alerting portals, and verification testing.",
+    responsibilities: [
+      "Morse decoder logic, caregiver portal workflows, and alert acknowledgments",
+      "Accessibility validation, field trial tooling, and documentation",
+    ],
+    skills: ["Python", "TypeScript", "Playwright", "SQLite"],
   },
 ];
 
@@ -96,5 +115,7 @@ export const PROJECT_GUIDE: ProjectGuide = {
   department: "Department of Computer Engineering",
   college: "Sharadchandra Pawar College of Engineering and Technology",
   university: "Savitribai Phule Pune University",
-  photo: "/assets/team/project-guide.webp",
+  photo: "/assets/team/professor-dhumal.webp",
+  legacyPhoto: "/assets/team/project-guide.webp",
+  bio: "Faculty guide advising architecture, machine learning validation rigor, participant separation safeguards, and accessible engineering practices.",
 };

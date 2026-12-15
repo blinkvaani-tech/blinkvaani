@@ -18,6 +18,9 @@ frontend/public/assets/
 frontend/public/about/
 frontend/public/features/
 frontend/public/how-it-works/
+frontend/public/research/
+frontend/public/resources/
+frontend/public/faq/
 frontend/public/team/
 frontend/public/contact/
 frontend/public/privacy/
@@ -30,6 +33,7 @@ frontend/public/guest/
 frontend/public/dashboard/
 frontend/public/caregiver/
 frontend/public/admin/
+frontend/public/404.html
 frontend/public/robots.txt
 frontend/public/sitemap.xml
 frontend/public/_headers

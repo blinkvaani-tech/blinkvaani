@@ -237,6 +237,9 @@ export const PATH_TO_PAGE: Record<string, string> = {
   "/about": "About",
   "/features": "Features",
   "/how-it-works": "How it works",
+  "/research": "Research",
+  "/resources": "Resources",
+  "/faq": "FAQ",
   "/team": "Team",
   "/contact": "Contact",
   "/privacy": "Privacy",
@@ -265,6 +268,9 @@ export function currentPage(): string {
     if (hash) return hash;
   } catch {}
   const clean = location.pathname.replace(/\/+$/, "") || "/";
+  if (clean.startsWith("/resources/")) {
+    return "Resource:" + clean.slice("/resources/".length);
+  }
   return PATH_TO_PAGE[clean] || "Home";
 }
 
@@ -275,6 +281,12 @@ export function isGuestPath(): boolean {
 export function go(page: string, useGuestRoute = false) {
   if (useGuestRoute && page === "Live demo") {
     history.pushState({ page }, "", "/guest");
+    window.dispatchEvent(new Event("popstate"));
+    return;
+  }
+  if (page.startsWith("Resource:")) {
+    const slug = page.slice("Resource:".length);
+    history.pushState({ page }, "", "/resources/" + slug);
     window.dispatchEvent(new Event("popstate"));
     return;
   }

@@ -13,7 +13,9 @@ def files():
     selected = set()
     for pattern in (
         "*.bat", "*requirements.txt", "README.md", "BLINKVAANI.md", "DEPLOYMENT.md",
-        "SECURITY.md", "render.yaml", "Dockerfile", ".dockerignore", ".env.example",
+        "SECURITY.md", "SEO.md", "SEO-AUDIT.md", "SEO-KEYWORDS.md",
+        "SEARCH-CONSOLE-SETUP.md", "PERFORMANCE-REPORT.md",
+        "render.yaml", "Dockerfile", ".dockerignore", ".env.example",
         "main.py", "test_model.py", "environment.yml", "BlinkVaani_Study.ipynb", ".gitignore",
     ):
         selected.update(ROOT.glob(pattern))
@@ -26,6 +28,7 @@ def files():
         "frontend/worker": {".ts"},
         "frontend/scripts": {".cjs"},
         "frontend/tests": {".cjs"},
+        "frontend/public/chunks": {".js"},
         "assets": {".webp", ".png", ".jpg", ".svg", ".md", ".gitkeep"},
         "notebooks": {".ipynb"},
         ".github/workflows": {".yml"},
@@ -38,14 +41,19 @@ def files():
             ):
                 selected.add(path)
 
-    for name in ("index.html", "style.css", "workspace.css", "public.css", "app.js", "favicon.svg"):
+    for name in (
+        "index.html", "style.css", "workspace.css", "public.css", "app.js",
+        "favicon.svg", "favicon.ico", "favicon-48x48.png", "apple-touch-icon.png",
+        "android-chrome-192x192.png", "android-chrome-512x512.png", "site.webmanifest", "og-image.png",
+    ):
         candidate = ROOT / "frontend" / "public" / name
         if candidate.is_file():
             selected.add(candidate)
 
     selected.update(
         ROOT / path for path in (
-            "scripts/package_release.py", "frontend/package.json", "frontend/package-lock.json",
+            "blinkvaani/seo_routes.json", "scripts/package_release.py", "scripts/submit_indexnow.py",
+            "frontend/package.json", "frontend/package-lock.json",
             "frontend/tsconfig.json", "frontend/wrangler.jsonc", "sample/astronaut.jpg",
         )
     )

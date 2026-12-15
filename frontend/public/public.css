@@ -68,6 +68,8 @@
 
 .site a:not(.pub-btn-primary):not(.pub-btn-secondary):not(.pub-btn-outline):not(.pub-logo):not(.skip-link):not(.pub-links a) {
   color: var(--bv-brand-solid);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .site.dark a:not(.pub-btn-primary):not(.pub-btn-secondary):not(.pub-btn-outline):not(.pub-logo):not(.skip-link):not(.pub-links a) {
@@ -184,8 +186,8 @@
 .pub-links a {
   color: var(--bv-text);
   font-weight: 560;
-  font-size: 14px;
-  padding: 8px 12px;
+  font-size: 13.5px;
+  padding: 8px 9px;
   border-radius: 9px;
   text-decoration: none;
   min-height: 40px;
@@ -873,8 +875,8 @@
   max-width: 1200px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  gap: 28px;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 24px;
 }
 
 .pub-footer-links {

@@ -109,6 +109,9 @@ export async function onRequest(context: PagesContext): Promise<Response> {
 
     const outHeaders = new Headers(upstream.headers);
     outHeaders.set("Cache-Control", "no-store");
+    outHeaders.set("X-Robots-Tag", "noindex, nofollow");
+    outHeaders.set("X-Content-Type-Options", "nosniff");
+    outHeaders.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
     return new Response(upstream.body, {
       status: upstream.status,
       statusText: upstream.statusText,
