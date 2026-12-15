@@ -66,9 +66,9 @@ async function main() {
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Let's Start →" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Try as Guest" }).first()).toBeVisible();
-  await expect(page.getByText("Bengare Bhagyashree").first()).toBeVisible();
-  await expect(page.getByText("Chavan Bhumika").first()).toBeVisible();
-  await expect(page.getByText("Jadhav Trupti").first()).toBeVisible();
+  await expect(page.getByText("Bhumika Vilas Chavan").first()).toBeVisible();
+  await expect(page.getByText("Trupti Vitthal Jadhav").first()).toBeVisible();
+  await expect(page.getByText("Bengare Bhagyashree")).toHaveCount(0);
   await expect(page.getByText("Prof. Dhumal S.N.").first()).toBeVisible();
   await runAxe(page, "Home", failures);
 
@@ -123,15 +123,31 @@ async function main() {
   await page.getByRole("button", { name: "Next Stage →" }).click();
   await expect(page.getByRole("heading", { name: /Eye Aspect Ratio & Tracking Quality Validation/ })).toBeVisible();
 
-  // Verify Team order: Chavan Bhumika -> Jadhav Trupti -> Bengare Bhagyashree, plus Guide, Academic & Guest sections
+  // Verify 2-member Team order: Bhumika Vilas Chavan -> Trupti Vitthal Jadhav (no 3rd member),
+  // plus contact details, portraits loaded, Guide, Institute & Guest sections
   await page.goto(base + "/team");
   const teamText = await page.locator("main").innerText();
-  const posBhumika = teamText.indexOf("Chavan Bhumika");
-  const posTrupti = teamText.indexOf("Jadhav Trupti");
-  const posBhagyashree = teamText.indexOf("Bengare Bhagyashree");
-  assert.ok(posBhumika > -1 && posTrupti > posBhumika && posBhagyashree > posTrupti, "Team order mismatch");
+  const posBhumika = teamText.indexOf("Bhumika Vilas Chavan");
+  const posTrupti = teamText.indexOf("Trupti Vitthal Jadhav");
+  assert.ok(posBhumika > -1 && posTrupti > posBhumika, "Team order mismatch");
+  await expect(page.getByText("Bengare Bhagyashree")).toHaveCount(0);
+  await expect(page.getByText("chavanbhumika8@gmail.com")).toBeVisible();
+  await expect(page.getByText("9834183256")).toBeVisible();
+  await expect(page.getByText("jadhavtrupti126@gmail.com")).toBeVisible();
+  await expect(page.getByText("9730675049")).toBeVisible();
+  const portraitStats = await page.evaluate(() =>
+    [...document.querySelectorAll("img.pub-portrait")].map((img) => ({
+      alt: img.alt,
+      complete: img.complete,
+      width: img.naturalWidth,
+    })),
+  );
+  assert.equal(portraitStats.length, 2, "Expected 2 team portraits on /team");
+  for (const pic of portraitStats) {
+    assert.ok(pic.complete && pic.width > 0, `Portrait failed to load: ${pic.alt}`);
+  }
   await expect(page.getByText("Project Guide & Mentor")).toBeVisible();
-  await expect(page.getByText("Academic Details", { exact: true })).toBeVisible();
+  await expect(page.getByText("Institute & Academic Details", { exact: true })).toBeVisible();
   await expect(page.getByText("Guest Access Details", { exact: true })).toBeVisible();
 
   // Click through nav links and verify Back/Forward navigation + live client SEO head updates

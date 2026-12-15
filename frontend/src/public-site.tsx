@@ -117,8 +117,8 @@ function Portrait({
       width={width}
       height={height}
       className={className}
-      loading="lazy"
-      decoding="async"
+      loading="eager"
+      decoding="sync"
       onError={() => {
         if (stage === "primary" && legacySrc) setStage("legacy");
         else setStage("broken");
@@ -682,19 +682,34 @@ function TeamMemberCard({
           ))}
         </div>
       )}
-      {(member.linkedin || member.github || member.email) && (
-        <div className="pub-cta-row" style={{ marginTop: 12 }}>
-          {member.linkedin && (
-            <a href={member.linkedin} rel="noreferrer" target="_blank">
-              LinkedIn
-            </a>
+      {(member.email || member.phone || member.linkedin || member.github) && (
+        <div className="team-contact">
+          {member.email && (
+            <div className="team-contact-row">
+              <span className="team-contact-label">Email</span>
+              <a href={`mailto:${member.email}`}>{member.email}</a>
+            </div>
           )}
-          {member.github && (
-            <a href={member.github} rel="noreferrer" target="_blank">
-              GitHub
-            </a>
+          {member.phone && (
+            <div className="team-contact-row">
+              <span className="team-contact-label">Mobile</span>
+              <a href={`tel:${member.phone}`}>{member.phone}</a>
+            </div>
           )}
-          {member.email && <a href={`mailto:${member.email}`}>Email</a>}
+          {(member.linkedin || member.github) && (
+            <div className="pub-cta-row" style={{ marginTop: 8 }}>
+              {member.linkedin && (
+                <a href={member.linkedin} rel="noreferrer" target="_blank">
+                  LinkedIn
+                </a>
+              )}
+              {member.github && (
+                <a href={member.github} rel="noreferrer" target="_blank">
+                  GitHub
+                </a>
+              )}
+            </div>
+          )}
         </div>
       )}
     </article>
@@ -703,7 +718,7 @@ function TeamMemberCard({
 
 function GuideDetailsCard({ teamAssets }: { teamAssets: TeamAssetMap }) {
   return (
-    <article className="pub-card" style={{ marginTop: 22 }}>
+    <article className="pub-card pub-institute-card" style={{ marginTop: 22 }}>
       <div className="pub-college-banner">
         <Portrait
           src={PROJECT_GUIDE.photo}
@@ -712,17 +727,17 @@ function GuideDetailsCard({ teamAssets }: { teamAssets: TeamAssetMap }) {
           initials={PROJECT_GUIDE.initials}
           available={teamAssets.guide}
         />
-        <div>
+        <div className="pub-banner-meta">
           <span className="pub-kicker">Project Guide &amp; Mentor</span>
-          <h3 style={{ margin: "4px 0" }}>{PROJECT_GUIDE.name}</h3>
-          <p style={{ margin: "2px 0" }}>
+          <h3>{PROJECT_GUIDE.name}</h3>
+          <p className="pub-banner-role">
             {PROJECT_GUIDE.designation} · {PROJECT_GUIDE.department}
           </p>
           <p className="pub-hero-note" style={{ margin: 0 }}>
             {PROJECT_GUIDE.college} · {PROJECT_GUIDE.university}
           </p>
           {PROJECT_GUIDE.bio && (
-            <p style={{ marginTop: 8 }}>{PROJECT_GUIDE.bio}</p>
+            <p className="pub-banner-bio">{PROJECT_GUIDE.bio}</p>
           )}
         </div>
       </div>
@@ -732,7 +747,7 @@ function GuideDetailsCard({ teamAssets }: { teamAssets: TeamAssetMap }) {
 
 function AcademicDetailsCard({ teamAssets }: { teamAssets: TeamAssetMap }) {
   return (
-    <article className="pub-card" style={{ marginTop: 20 }}>
+    <article className="pub-card pub-institute-card" style={{ marginTop: 20 }}>
       <div className="pub-college-banner">
         <Portrait
           src={ACADEMIC_INFO.collegeLogo}
@@ -742,18 +757,18 @@ function AcademicDetailsCard({ teamAssets }: { teamAssets: TeamAssetMap }) {
           className="pub-college-logo"
           fallbackClass="pub-college-logo pub-avatar-placeholder"
         />
-        <div>
-          <span className="pub-kicker">Academic Details</span>
+        <div className="pub-banner-meta">
+          <span className="pub-kicker">Institute &amp; Academic Details</span>
           <h3>{ACADEMIC_INFO.college}</h3>
-          <p style={{ margin: "2px 0" }}>
+          <p className="pub-banner-role">
             {ACADEMIC_INFO.collegeLocation} · Affiliated to{" "}
             {ACADEMIC_INFO.university}
           </p>
         </div>
       </div>
 
-      <div className="academic-grid">
-        <div className="academic-item">
+      <div className="academic-grid academic-grid-institute">
+        <div className="academic-item academic-item-wide">
           <small>Project Title</small>
           <strong>{ACADEMIC_INFO.academicTitle}</strong>
         </div>
@@ -1227,12 +1242,12 @@ export function PublicPageView({
               View Full Team &amp; Academic Details →
             </a>
           </div>
-          <div className="pub-grid-3">
+          <div className="pub-grid-2">
             {TEAM_MEMBERS.map((member) => (
               <TeamMemberCard
                 key={member.id}
                 member={member}
-                available={teamAssets[member.assetKey]}
+                available={teamAssets[member.assetKey] ?? member.hasPhoto}
               />
             ))}
           </div>
@@ -1628,12 +1643,12 @@ export function PublicPageView({
           </p>
         </header>
 
-        <div className="pub-grid-3">
+        <div className="pub-grid-2">
           {TEAM_MEMBERS.map((member) => (
             <TeamMemberCard
               key={member.id}
               member={member}
-              available={teamAssets[member.assetKey]}
+              available={teamAssets[member.assetKey] ?? member.hasPhoto}
             />
           ))}
         </div>
@@ -1698,13 +1713,17 @@ export function PublicPageView({
             )}
           </form>
 
-          <article className="pub-card">
+          <article className="pub-card pub-institute-card">
             <span className="pub-kicker">Institution &amp; Project Info</span>
             <h2>Academic Contact Summary</h2>
             <div className="academic-grid">
               <div className="academic-item">
                 <small>Application</small>
                 <strong>{ACADEMIC_INFO.applicationName}</strong>
+              </div>
+              <div className="academic-item">
+                <small>Batch</small>
+                <strong>{ACADEMIC_INFO.academicYear}</strong>
               </div>
               <div className="academic-item">
                 <small>Project Guide</small>
@@ -1714,19 +1733,15 @@ export function PublicPageView({
                 <small>Department</small>
                 <strong>{ACADEMIC_INFO.department}</strong>
               </div>
-              <div className="academic-item">
+              <div className="academic-item academic-item-wide">
                 <small>Institution</small>
                 <strong>
                   {ACADEMIC_INFO.college}, {ACADEMIC_INFO.collegeLocation}
                 </strong>
               </div>
-              <div className="academic-item">
+              <div className="academic-item academic-item-wide">
                 <small>University</small>
                 <strong>{ACADEMIC_INFO.university}</strong>
-              </div>
-              <div className="academic-item">
-                <small>Batch</small>
-                <strong>{ACADEMIC_INFO.academicYear}</strong>
               </div>
             </div>
           </article>

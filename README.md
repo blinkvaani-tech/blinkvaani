@@ -9,7 +9,7 @@ The [project documentation](documentation/PROJECT.md) includes requirements, dia
 ## Final-year release
 
 **Decoding of Morse Code from Eye Blinks Using Machine Learning**  
-Savitribai Phule Pune University, 2026–2027. Bengare Bhagyashree, Chavan Bhumika and Jadhav Trupti. Guided by Prof. Dhumal S.N.
+Savitribai Phule Pune University, 2026–2027. Bhumika Vilas Chavan and Trupti Vitthal Jadhav. Guided by Prof. Dhumal S.N.
 
 ### Run a fresh extraction
 

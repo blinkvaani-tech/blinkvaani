@@ -1,6 +1,6 @@
 export type TeamMember = {
   id: string;
-  assetKey: "bhumika" | "trupti" | "bhagyashree";
+  assetKey: "bhumika" | "trupti";
   name: string;
   initials: string;
   role: string;
@@ -8,12 +8,14 @@ export type TeamMember = {
   academicYear: string;
   photo: string;
   legacyPhoto: string;
+  hasPhoto?: boolean;
   bio: string;
   responsibilities: string[];
   skills: string[];
   github?: string;
   linkedin?: string;
   email?: string;
+  phone?: string;
 };
 
 export type ProjectGuide = {
@@ -50,60 +52,49 @@ export const ACADEMIC_INFO = {
 
 /**
  * Centralized team profile configuration.
- * Order: Chavan Bhumika -> Jadhav Trupti -> Bengare Bhagyashree.
- * Place approved photos under assets/team/*.webp and assets/college-logo.webp.
+ * Order: Bhumika Vilas Chavan -> Trupti Vitthal Jadhav.
+ * Approved portraits live under assets/team/*.webp.
  */
 export const TEAM_MEMBERS: TeamMember[] = [
   {
     id: "bhumika",
     assetKey: "bhumika",
-    name: "Chavan Bhumika",
-    initials: "CB",
+    name: "Bhumika Vilas Chavan",
+    initials: "BC",
     role: "Project Team Member",
     department: "Computer Engineering",
     academicYear: "2026–2027",
     photo: "/assets/team/chavan-bhumika.webp",
     legacyPhoto: "/assets/team/bhumika.webp",
-    bio: "Final-year Computer Engineering student working on machine learning classification pipelines, administrator portal workflows, and dataset evaluation.",
+    hasPhoto: true,
+    bio: "Final-year Computer Engineering student leading machine learning blink classification pipelines, administrator analytics workflows, and dataset evaluation.",
     responsibilities: [
       "Blink feature extraction & ML model comparison (LR, SVM, Decision Tree, Random Forest)",
       "Administrator analytics, dataset validation, and role governance",
     ],
     skills: ["Python", "scikit-learn", "FastAPI", "PostgreSQL"],
+    email: "chavanbhumika8@gmail.com",
+    phone: "9834183256",
   },
   {
     id: "trupti",
     assetKey: "trupti",
-    name: "Jadhav Trupti",
-    initials: "JT",
+    name: "Trupti Vitthal Jadhav",
+    initials: "TJ",
     role: "Project Team Member",
     department: "Computer Engineering",
     academicYear: "2026–2027",
     photo: "/assets/team/jadhav-trupti.webp",
     legacyPhoto: "/assets/team/trupti.webp",
-    bio: "Final-year Computer Engineering student focused on computer vision eye-landmark detection, calibration workflows, and accessible frontend interaction.",
+    hasPhoto: true,
+    bio: "Final-year Computer Engineering student focused on computer vision eye-landmark detection, calibration, Morse decoding, and accessible frontend communication.",
     responsibilities: [
-      "Facial landmark EAR measurement and calibration workflows",
-      "Multilingual voice interface, virtual keyboard, and guest communication studio",
+      "Facial landmark EAR measurement, calibration workflows, and Morse decoder logic",
+      "Multilingual voice interface, caregiver workflows, and guest communication studio",
     ],
     skills: ["React", "TypeScript", "OpenCV", "MediaPipe", "Dlib"],
-  },
-  {
-    id: "bhagyashree",
-    assetKey: "bhagyashree",
-    name: "Bengare Bhagyashree",
-    initials: "BB",
-    role: "Project Team Member",
-    department: "Computer Engineering",
-    academicYear: "2026–2027",
-    photo: "/assets/team/bengare-bhagyashree.webp",
-    legacyPhoto: "/assets/team/bhagyashree.webp",
-    bio: "Final-year Computer Engineering student contributing to Morse decoding state machines, caregiver alerting portals, and verification testing.",
-    responsibilities: [
-      "Morse decoder logic, caregiver portal workflows, and alert acknowledgments",
-      "Accessibility validation, field trial tooling, and documentation",
-    ],
-    skills: ["Python", "TypeScript", "Playwright", "SQLite"],
+    email: "jadhavtrupti126@gmail.com",
+    phone: "9730675049",
   },
 ];
 

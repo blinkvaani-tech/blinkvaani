@@ -722,6 +722,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  height: 100%;
 }
 
 .team-card::before {
@@ -734,11 +735,52 @@
   background: linear-gradient(90deg, var(--bv-brand-solid), var(--bv-accent));
 }
 
+.team-contact {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--bv-border);
+  display: grid;
+  gap: 8px;
+}
+
+.team-contact-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.team-contact-label {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bv-muted);
+}
+
+.team-contact-row a {
+  color: var(--bv-brand-solid);
+  font-weight: 620;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.site.dark .team-contact-row a {
+  color: #38bdf8;
+}
+
+.team-contact-row a:hover {
+  text-decoration: underline;
+}
+
 .pub-portrait {
   width: 96px;
   height: 96px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center 20%;
   border: 3px solid var(--bv-brand);
   background: var(--bv-surface-alt);
   display: block;
@@ -759,6 +801,10 @@
   margin-bottom: 14px;
 }
 
+.pub-institute-card {
+  display: block;
+}
+
 .pub-college-banner {
   display: flex;
   gap: 20px;
@@ -766,10 +812,37 @@
   flex-wrap: wrap;
 }
 
+.pub-banner-meta {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.pub-banner-meta h3 {
+  margin: 6px 0 4px;
+  line-height: 1.3;
+}
+
+.pub-banner-role {
+  margin: 0 0 4px;
+  font-weight: 560;
+  color: var(--bv-text);
+}
+
+.pub-banner-bio {
+  margin: 10px 0 0;
+}
+
+.pub-college-banner .pub-portrait,
+.pub-college-banner .pub-avatar-placeholder,
+.pub-college-banner .pub-college-logo {
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
 .pub-college-logo {
-  width: 78px;
-  height: 78px;
-  border-radius: 14px;
+  width: 82px;
+  height: 82px;
+  border-radius: 16px;
   object-fit: contain;
   border: 1px solid var(--bv-border);
   background: #ffffff;
@@ -777,18 +850,42 @@
   padding: 6px;
 }
 
+.pub-college-logo.pub-avatar-placeholder {
+  width: 82px;
+  height: 82px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  padding: 6px;
+  text-align: center;
+  background: linear-gradient(135deg, var(--bv-tint), var(--bv-tint-teal));
+  border: 2px solid var(--bv-brand);
+  color: var(--bv-primary);
+}
+
 .academic-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 18px;
+}
+
+.academic-grid-institute {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .academic-item {
   background: var(--bv-surface-alt);
   border: 1px solid var(--bv-border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 13px 15px;
+  min-width: 0;
+}
+
+.academic-item-wide {
+  grid-column: 1 / -1;
 }
 
 .academic-item small {
@@ -802,8 +899,11 @@
 }
 
 .academic-item strong {
+  display: block;
   color: var(--bv-primary);
   font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
 }
 
 /* Breadcrumb & FAQ */
@@ -949,8 +1049,14 @@
   .pub-grid-4,
   .pub-grid-3,
   .pub-grid-2,
-  .pub-stat-strip {
+  .pub-stat-strip,
+  .academic-grid,
+  .academic-grid-institute {
     grid-template-columns: 1fr;
+  }
+  .pub-college-banner {
+    gap: 14px;
+    align-items: flex-start;
   }
   .pub-main {
     padding: 18px 14px 48px;

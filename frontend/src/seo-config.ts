@@ -378,7 +378,7 @@ export const PUBLIC_SEO_PAGES: SeoPageConfig[] = [
       "Meet the Computer Engineering students and project guide behind the BlinkVaani AI assistive communication research project.",
     heading: "Our Team & Academic Guidance",
     summary:
-      "Computer Engineering project team (Chavan Bhumika, Jadhav Trupti, Bengare Bhagyashree) guided by Prof. Dhumal S.N. at SPCOET, Someshwarnagar, Baramati.",
+      "Computer Engineering project team (Bhumika Vilas Chavan, Trupti Vitthal Jadhav) guided by Prof. Dhumal S.N. at SPCOET, Someshwarnagar, Baramati.",
     primaryKeyword: "SPPU Computer Engineering project",
     indexable: true,
     changefreq: "monthly",

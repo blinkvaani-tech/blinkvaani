@@ -359,7 +359,6 @@ export function isHostedRemote(): boolean {
 }
 
 export type TeamAssetMap = {
-  bhagyashree?: boolean;
   bhumika?: boolean;
   trupti?: boolean;
   guide?: boolean;

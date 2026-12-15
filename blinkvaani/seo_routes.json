@@ -60,15 +60,11 @@
           "creator": [
             {
               "@type": "Person",
-              "name": "Chavan Bhumika"
+              "name": "Bhumika Vilas Chavan"
             },
             {
               "@type": "Person",
-              "name": "Jadhav Trupti"
-            },
-            {
-              "@type": "Person",
-              "name": "Bengare Bhagyashree"
+              "name": "Trupti Vitthal Jadhav"
             }
           ]
         }
@@ -272,7 +268,7 @@
       "title": "Meet Our Team & Project Guide | BlinkVaani AI",
       "description": "Meet the Computer Engineering students and project guide behind the BlinkVaani AI assistive communication research project.",
       "heading": "Our Team & Academic Guidance",
-      "summary": "Computer Engineering project team (Chavan Bhumika, Jadhav Trupti, Bengare Bhagyashree) guided by Prof. Dhumal S.N. at SPCOET, Someshwarnagar, Baramati.",
+      "summary": "Computer Engineering project team (Bhumika Vilas Chavan, Trupti Vitthal Jadhav) guided by Prof. Dhumal S.N. at SPCOET, Someshwarnagar, Baramati.",
       "primaryKeyword": "SPPU Computer Engineering project",
       "indexable": true,
       "changefreq": "monthly",
@@ -320,7 +316,7 @@
             {
               "@type": "Person",
               "position": 1,
-              "name": "Chavan Bhumika",
+              "name": "Bhumika Vilas Chavan",
               "jobTitle": "Project Team Member",
               "affiliation": {
                 "@type": "CollegeOrUniversity",
@@ -330,7 +326,7 @@
             {
               "@type": "Person",
               "position": 2,
-              "name": "Jadhav Trupti",
+              "name": "Trupti Vitthal Jadhav",
               "jobTitle": "Project Team Member",
               "affiliation": {
                 "@type": "CollegeOrUniversity",
@@ -340,16 +336,6 @@
             {
               "@type": "Person",
               "position": 3,
-              "name": "Bengare Bhagyashree",
-              "jobTitle": "Project Team Member",
-              "affiliation": {
-                "@type": "CollegeOrUniversity",
-                "name": "Sharadchandra Pawar College of Engineering and Technology"
-              }
-            },
-            {
-              "@type": "Person",
-              "position": 4,
               "name": "Prof. Dhumal S.N.",
               "jobTitle": "Project Guide",
               "affiliation": {

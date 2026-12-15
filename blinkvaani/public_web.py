@@ -100,7 +100,6 @@ def asset_availability() -> dict[str, bool]:
         return any(path.is_file() and not path.is_symlink() for path in candidates)
 
     return {
-        "bhagyashree": exists_any(team / "bengare-bhagyashree.webp", team / "bhagyashree.webp"),
         "bhumika": exists_any(team / "chavan-bhumika.webp", team / "bhumika.webp"),
         "trupti": exists_any(team / "jadhav-trupti.webp", team / "trupti.webp"),
         "guide": exists_any(team / "professor-dhumal.webp", team / "project-guide.webp"),

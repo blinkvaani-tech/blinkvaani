@@ -47,10 +47,10 @@ const copy: Record<string, [string, string]> = {
       "यंत्र शिक्षण वापरून पापण्यांच्या हालचालींमधील मोर्स संकेत वाचणे. सावित्रीबाई फुले पुणे विद्यापीठ, संगणक अभियांत्रिकी, २०२६–२०२७.",
     ],
   "Project team": ["परियोजना दल", "प्रकल्प संघ"],
-  "Bengare Bhagyashree · Chavan Bhumika · Jadhav Trupti. Project guide: Prof. Dhumal S.N.":
+  "Bhumika Vilas Chavan · Trupti Vitthal Jadhav. Project guide: Prof. Dhumal S.N.":
     [
-      "बेंगरे भाग्यश्री, चव्हाण भूमिका और जाधव तृप्ति। मार्गदर्शक: प्रा. धुमाळ एस. एन.",
-      "बेंगरे भाग्यश्री, चव्हाण भूमिका आणि जाधव तृप्ती. मार्गदर्शक: प्रा. धुमाळ एस. एन.",
+      "चव्हाण भूमिका और जाधव तृप्ति। मार्गदर्शक: प्रा. धुमाळ एस. एन.",
+      "चव्हाण भूमिका आणि जाधव तृप्ती. मार्गदर्शक: प्रा. धुमाळ एस. एन.",
     ],
   "Project objective": ["परियोजना का उद्देश्य", "प्रकल्पाचा उद्देश"],
   "Measure eye closure locally, distinguish deliberate blinks, and turn a confirmed message into speech.":
