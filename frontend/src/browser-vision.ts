@@ -8,6 +8,8 @@ export const MP_LEFT_EYE = [362, 385, 387, 263, 373, 380] as const;
 export const MP_RIGHT_EYE = [33, 160, 158, 133, 153, 144] as const;
 
 export const MEDIAPIPE_WASM_ROOT = "/mediapipe/wasm";
+export const UNPKG_MEDIAPIPE_WASM_ROOT =
+  "https://unpkg.com/@mediapipe/tasks-vision@1.4.0/wasm";
 export const CDN_MEDIAPIPE_WASM_ROOT =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
 export const LOCAL_MEDIAPIPE_MODEL = "/mediapipe/face_landmarker.task";
@@ -242,6 +244,55 @@ export class BrowserEyeEvents {
   }
 }
 
+let cachedModelBytes: Uint8Array | null = null;
+let pendingModelLoad: Promise<Uint8Array> | null = null;
+
+function isRemoteHost(): boolean {
+  const host =
+    typeof globalThis.location?.hostname === "string"
+      ? globalThis.location.hostname
+      : "";
+  return Boolean(host && !["localhost", "127.0.0.1", "::1"].includes(host));
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  message: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const err = Error(message);
+      err.name = "TimeoutError";
+      reject(err);
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 export async function resolveMediaPipeWasmRoot(): Promise<string> {
   try {
     const head = await fetch(`${MEDIAPIPE_WASM_ROOT}/vision_wasm_internal.js`, {
@@ -253,13 +304,52 @@ export async function resolveMediaPipeWasmRoot(): Promise<string> {
   return CDN_MEDIAPIPE_WASM_ROOT;
 }
 
-async function resolveMediaPipeModelPath(): Promise<string> {
-  try {
-    const head = await fetch(LOCAL_MEDIAPIPE_MODEL, { method: "HEAD" });
-    const ctype = (head.headers.get("content-type") || "").toLowerCase();
-    if (head.ok && !ctype.includes("text/html")) return LOCAL_MEDIAPIPE_MODEL;
-  } catch {}
-  return CDN_MEDIAPIPE_MODEL;
+export async function resolveMediaPipeWasmCandidates(
+  hostedRemote = isRemoteHost(),
+): Promise<string[]> {
+  if (hostedRemote) {
+    // Prefer high-bandwidth global CDN first on remote hosts, keeping self-hosted
+    // `/mediapipe/wasm` as automatic fallback when third-party CDNs are blocked.
+    return [UNPKG_MEDIAPIPE_WASM_ROOT, MEDIAPIPE_WASM_ROOT, CDN_MEDIAPIPE_WASM_ROOT];
+  }
+  const primary = await resolveMediaPipeWasmRoot();
+  return [
+    ...new Set([primary, UNPKG_MEDIAPIPE_WASM_ROOT, CDN_MEDIAPIPE_WASM_ROOT]),
+  ];
+}
+
+async function loadFaceLandmarkerModelBytes(
+  hostedRemote = isRemoteHost(),
+): Promise<Uint8Array> {
+  if (cachedModelBytes) {
+    return cachedModelBytes.slice();
+  }
+  if (!pendingModelLoad) {
+    pendingModelLoad = (async () => {
+      const candidates = hostedRemote
+        ? [CDN_MEDIAPIPE_MODEL]
+        : [LOCAL_MEDIAPIPE_MODEL, CDN_MEDIAPIPE_MODEL];
+      let lastErr: unknown = null;
+      for (const url of candidates) {
+        try {
+          const resp = await fetchWithTimeout(url, {}, 20000);
+          const ctype = (resp.headers.get("content-type") || "").toLowerCase();
+          if (!resp.ok || ctype.includes("text/html")) continue;
+          const bytes = new Uint8Array(await resp.arrayBuffer());
+          if (bytes.byteLength < 100_000) continue;
+          cachedModelBytes = bytes;
+          return bytes;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || Error("Unable to download MediaPipe eye-landmark model.");
+    })().finally(() => {
+      pendingModelLoad = null;
+    });
+  }
+  const resolved = await pendingModelLoad;
+  return resolved.slice();
 }
 
 export function formatBrowserCameraError(err: unknown): string {
@@ -286,6 +376,9 @@ export function formatBrowserCameraError(err: unknown): string {
   if (name === "SecurityError") {
     return "Browser camera access requires HTTPS or localhost.";
   }
+  if (name === "TimeoutError" || name === "AbortError") {
+    return "Eye-landmark model took too long to load. Check your connection or browser Shields and retry.";
+  }
   if (msg) return msg;
   if (err && typeof err === "object" && "type" in err) {
     return "Failed to load browser MediaPipe runtime. Check your connection and reload.";
@@ -298,6 +391,7 @@ export async function startBrowserMediaPipeCamera({
   calibration,
   resolution,
   useModelRequested,
+  onStatus,
   onFrame,
   onError,
 }: {
@@ -305,6 +399,7 @@ export async function startBrowserMediaPipeCamera({
   calibration: Cal;
   resolution: number;
   useModelRequested: boolean;
+  onStatus?: (message: string) => void;
   onFrame: (frame: BrowserFrame) => void;
   onError: (message: string) => void;
 }): Promise<() => void> {
@@ -338,42 +433,89 @@ export async function startBrowserMediaPipeCamera({
   };
 
   try {
+    const hostedRemote = isRemoteHost();
     const height = resolution === 1280 ? 720 : Math.round((resolution * 3) / 4);
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: resolution }, height: { ideal: height }, facingMode: "user" },
-        audio: false,
-      });
-    } catch (camErr) {
-      if ((camErr as { name?: string })?.name === "OverconstrainedError") {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      } else {
-        throw camErr;
+
+    const openCamera = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: resolution }, height: { ideal: height }, facingMode: "user" },
+          audio: false,
+        });
+      } catch (camErr) {
+        if ((camErr as { name?: string })?.name === "OverconstrainedError") {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } else {
+          throw camErr;
+        }
       }
-    }
+      if (stopped) {
+        stream?.getTracks().forEach((track) => track.stop());
+        stream = null;
+        return;
+      }
+      videoElement.srcObject = stream;
+      await videoElement.play();
+      if (!stopped) onStatus?.("Loading face-landmark engine…");
+    };
+
+    const [, vision, wasmRoots, modelBytes] = await Promise.all([
+      openCamera(),
+      import("@mediapipe/tasks-vision"),
+      resolveMediaPipeWasmCandidates(hostedRemote),
+      loadFaceLandmarkerModelBytes(hostedRemote),
+    ]);
+
     if (stopped) {
       stop();
       return stop;
     }
-    videoElement.srcObject = stream;
-    await videoElement.play();
 
-    const vision = await import("@mediapipe/tasks-vision");
-    const wasmRoot = await resolveMediaPipeWasmRoot();
-    const fileset = await vision.FilesetResolver.forVisionTasks(wasmRoot);
-    const modelAssetPath = await resolveMediaPipeModelPath();
-    try {
-      landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numFaces: 2,
-      });
-    } catch {
-      landmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath, delegate: "CPU" },
-        runningMode: "VIDEO",
-        numFaces: 2,
-      });
+    onStatus?.("Initializing eye tracker…");
+
+    let lastCreateErr: unknown = null;
+    for (const root of wasmRoots) {
+      if (stopped) break;
+      const isExternal = root.startsWith("https://");
+      if (isExternal) {
+        try {
+          const probe = await fetchWithTimeout(
+            `${root}/vision_wasm_internal.js`,
+            { method: "HEAD" },
+            4500,
+          );
+          if (!probe.ok) continue;
+        } catch {
+          continue;
+        }
+      }
+
+      const fileset = await vision.FilesetResolver.forVisionTasks(root);
+      for (const delegate of ["CPU", "GPU"] as const) {
+        if (stopped) break;
+        try {
+          landmarker = await withTimeout(
+            vision.FaceLandmarker.createFromOptions(fileset, {
+              baseOptions: { modelAssetBuffer: modelBytes.slice(), delegate },
+              runningMode: "VIDEO",
+              numFaces: 2,
+            }),
+            isExternal ? 20000 : 60000,
+            "Timed out loading MediaPipe eye-tracking WASM runtime.",
+          );
+          break;
+        } catch (err) {
+          lastCreateErr = err;
+          if ((err as { name?: string })?.name === "TimeoutError") {
+            break;
+          }
+        }
+      }
+      if (landmarker) break;
+    }
+
+    if (!landmarker && !stopped) {
+      throw lastCreateErr || Error("Failed to initialize MediaPipe eye tracker.");
     }
 
     if (stopped) {

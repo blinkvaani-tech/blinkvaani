@@ -87,6 +87,7 @@ export function Studio({
   );
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const browserStopRef = useRef<(() => void) | null>(null);
+  const browserSeqRef = useRef(0);
   const isGuestDraftPage =
     !portal && (page === "Live demo" || page === "Virtual keyboard");
   const [cal, setCal] = useState<Cal>({ ...defaults, ...prefs.calibration });
@@ -192,6 +193,7 @@ export function Studio({
     else text(draftRef.current.slice(0, -1));
   }
   function close() {
+    browserSeqRef.current += 1;
     code("");
     setSignal({});
     setTrace([]);
@@ -215,9 +217,10 @@ export function Studio({
     timing.current = { symbolAt: 0, wordAt: 0 };
   }
   async function start() {
-    if (socket.current || browserStopRef.current) return;
+    if (active || socket.current || browserStopRef.current) return;
     if (cameraEngine === "browser" || hostedRemote) {
       if (!videoRef.current) return;
+      const seq = ++browserSeqRef.current;
       setStatus("Requesting browser camera…");
       setActive(true);
       try {
@@ -226,16 +229,27 @@ export function Studio({
           calibration: cal,
           resolution: prefs.resolution || 640,
           useModelRequested: !training && !calibrating && prefs.model === true,
+          onStatus: (message) => {
+            if (browserSeqRef.current === seq) setStatus(message);
+          },
           onFrame: (bf) => {
-            process.current({ ...bf, preview: "" });
+            if (browserSeqRef.current === seq) {
+              process.current({ ...bf, preview: "" });
+            }
           },
           onError: (message) => {
+            if (browserSeqRef.current !== seq) return;
             close();
             setStatus(message);
           },
         });
+        if (browserSeqRef.current !== seq) {
+          stopFn();
+          return;
+        }
         browserStopRef.current = stopFn;
       } catch (err) {
+        if (browserSeqRef.current !== seq) return;
         close();
         setStatus(formatBrowserCameraError(err));
       }

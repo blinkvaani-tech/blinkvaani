@@ -28,8 +28,10 @@ async function main() {
     checkLuminanceQuality,
     BrowserEyeEvents,
     MEDIAPIPE_WASM_ROOT,
+    UNPKG_MEDIAPIPE_WASM_ROOT,
     CDN_MEDIAPIPE_WASM_ROOT,
     resolveMediaPipeWasmRoot,
+    resolveMediaPipeWasmCandidates,
     formatBrowserCameraError,
   } = vision;
 
@@ -127,6 +129,18 @@ async function main() {
       headers: new Headers({ "content-type": "application/javascript" }),
     });
     assert.equal(await resolveMediaPipeWasmRoot(), MEDIAPIPE_WASM_ROOT);
+    const localCandidates = await resolveMediaPipeWasmCandidates(false);
+    assert.deepEqual(localCandidates, [
+      MEDIAPIPE_WASM_ROOT,
+      UNPKG_MEDIAPIPE_WASM_ROOT,
+      CDN_MEDIAPIPE_WASM_ROOT,
+    ]);
+    const hostedCandidates = await resolveMediaPipeWasmCandidates(true);
+    assert.deepEqual(hostedCandidates, [
+      UNPKG_MEDIAPIPE_WASM_ROOT,
+      MEDIAPIPE_WASM_ROOT,
+      CDN_MEDIAPIPE_WASM_ROOT,
+    ]);
   } finally {
     global.fetch = origFetch;
   }
@@ -134,6 +148,7 @@ async function main() {
   assert.match(formatBrowserCameraError({ name: "NotAllowedError", message: "Permission denied" }), /permission denied/i);
   assert.match(formatBrowserCameraError({ name: "NotFoundError" }), /No webcam/i);
   assert.match(formatBrowserCameraError({ name: "NotReadableError" }), /another app/i);
+  assert.match(formatBrowserCameraError({ name: "TimeoutError" }), /took too long/i);
   assert.match(formatBrowserCameraError({ type: "error" }), /MediaPipe runtime/i);
 
   console.log("PASS: MediaPipe browser EAR geometry, quality gates, lighting checks, and hysteresis blink state machine");

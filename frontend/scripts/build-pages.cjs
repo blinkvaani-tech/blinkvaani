@@ -300,7 +300,7 @@ const sitemapXml =
 fs.writeFileSync(path.join(pubDir, "sitemap.xml"), sitemapXml, "utf8");
 
 const CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss://127.0.0.1:* wss://localhost:* https://cdn.jsdelivr.net https://storage.googleapis.com https://cloudflareinsights.com https://www.google-analytics.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss://127.0.0.1:* wss://localhost:* https://unpkg.com https://cdn.jsdelivr.net https://storage.googleapis.com https://cloudflareinsights.com https://www.google-analytics.com https://blinkvaani.in https://www.blinkvaani.in; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
 
 const noIndexBlock = NONINDEXED_PAGES.flatMap((p) => [
   `${p.path}`,
