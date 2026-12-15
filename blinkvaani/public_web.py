@@ -174,6 +174,30 @@ NONINDEXED_SPA_PAGES: tuple[PageMeta, ...] = (
         summary="Temporary assistive communication workspace without requiring login or registration.",
         indexable=False,
     ),
+    PageMeta(
+        path="/dashboard",
+        title="User Workspace | BlinkVaani AI",
+        description="Registered user communication workspace.",
+        heading="Dashboard",
+        summary="Sign in to access your registered BlinkVaani AI user dashboard.",
+        indexable=False,
+    ),
+    PageMeta(
+        path="/caregiver",
+        title="Caregiver Portal | BlinkVaani AI",
+        description="Caregiver assistance and shared activity portal.",
+        heading="Caregiver dashboard",
+        summary="Sign in to access connected caregiver assistance requests.",
+        indexable=False,
+    ),
+    PageMeta(
+        path="/admin",
+        title="Administrator Portal | BlinkVaani AI",
+        description="BlinkVaani AI system administration portal.",
+        heading="Admin dashboard",
+        summary="Authorized administrator sign in required.",
+        indexable=False,
+    ),
 )
 
 ROUTES_BY_PATH = {page.path: page for page in (*PUBLIC_PAGES, *NONINDEXED_SPA_PAGES)}
@@ -316,7 +340,18 @@ def robots_txt():
     base_url = site_url()
     lines = ["User-agent: *"]
     lines.extend(f"Allow: {p.path}" for p in PUBLIC_PAGES)
-    for blocked in ("/api/", "/guest", "/login", "/register", "/verify-email", "/forgot-password", "/reset-password"):
+    for blocked in (
+        "/api/",
+        "/guest",
+        "/login",
+        "/register",
+        "/verify-email",
+        "/forgot-password",
+        "/reset-password",
+        "/dashboard",
+        "/caregiver",
+        "/admin",
+    ):
         lines.append(f"Disallow: {blocked}")
     lines.append(f"Sitemap: {base_url}/sitemap.xml")
     return PlainTextResponse("\n".join(lines) + "\n")

@@ -66,7 +66,7 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertIn('"@type": "Organization"', home)
         self.assertIn('"@type": "WebSite"', home)
 
-        for private_path in ("/login", "/register", "/guest", "/forgot-password"):
+        for private_path in ("/login", "/register", "/guest", "/forgot-password", "/dashboard", "/caregiver", "/admin"):
             resp = self.client.get(private_path)
             self.assertEqual(resp.status_code, 200, private_path)
             self.assertIn('<meta name="robots" content="noindex, nofollow" />', resp.text)
@@ -77,6 +77,9 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertIn("Allow: /team", robots.text)
         self.assertIn("Disallow: /api/", robots.text)
         self.assertIn("Disallow: /guest", robots.text)
+        self.assertIn("Disallow: /dashboard", robots.text)
+        self.assertIn("Disallow: /caregiver", robots.text)
+        self.assertIn("Disallow: /admin", robots.text)
         self.assertIn("Sitemap: https://blinkvaani.in/sitemap.xml", robots.text)
 
         sitemap = self.client.get("/sitemap.xml")

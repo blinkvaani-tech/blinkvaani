@@ -109,6 +109,9 @@ const NONINDEXED_PAGES = [
   ["/forgot-password", "Forgot Password | BlinkVaani AI", "Forgot password", "Request a password recovery code."],
   ["/reset-password", "Reset Password | BlinkVaani AI", "Reset password", "Reset your BlinkVaani AI account password."],
   ["/guest", "Guest Communication Studio | BlinkVaani AI", "Guest Communication Studio", "Try BlinkVaani AI communication tools without logging in."],
+  ["/dashboard", "User Workspace | BlinkVaani AI", "Dashboard", "Sign in to access your BlinkVaani AI user workspace."],
+  ["/caregiver", "Caregiver Portal | BlinkVaani AI", "Caregiver dashboard", "Sign in to access your BlinkVaani AI caregiver portal."],
+  ["/admin", "Administrator Portal | BlinkVaani AI", "Admin dashboard", "Authorized administrator portal."],
 ].map(([route, title, heading, description]) => ({
   route,
   title,
@@ -266,6 +269,9 @@ const robotsTxt = [
     "/verify-email",
     "/forgot-password",
     "/reset-password",
+    "/dashboard",
+    "/caregiver",
+    "/admin",
   ].map((b) => `Disallow: ${b}`),
   `Sitemap: ${siteUrl}/sitemap.xml`,
 ].join("\n") + "\n";

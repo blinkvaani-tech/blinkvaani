@@ -246,11 +246,16 @@ export const PATH_TO_PAGE: Record<string, string> = {
   "/forgot-password": "Forgot password",
   "/reset-password": "Reset password",
   "/guest": "Live demo",
+  "/dashboard": "Dashboard",
+  "/caregiver": "Caregiver dashboard",
+  "/admin": "Admin dashboard",
 };
+
+const CLEAN_PATHS_EXCLUDED_FROM_PUSH = new Set(["/guest", "/dashboard", "/caregiver", "/admin"]);
 
 export const PAGE_TO_PATH: Record<string, string> = Object.fromEntries(
   Object.entries(PATH_TO_PAGE)
-    .filter(([path]) => path !== "/guest")
+    .filter(([path]) => !CLEAN_PATHS_EXCLUDED_FROM_PUSH.has(path))
     .map(([path, name]) => [name, path]),
 );
 

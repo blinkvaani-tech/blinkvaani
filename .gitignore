@@ -27,6 +27,9 @@ frontend/public/verify-email/
 frontend/public/forgot-password/
 frontend/public/reset-password/
 frontend/public/guest/
+frontend/public/dashboard/
+frontend/public/caregiver/
+frontend/public/admin/
 frontend/public/robots.txt
 frontend/public/sitemap.xml
 frontend/public/_headers
