@@ -16,7 +16,7 @@
       "priority": "1.0",
       "schemaType": "WebSite",
       "ogType": "website",
-      "lastmod": "2026-12-15",
+      "lastmod": "2026-12-16",
       "structured_data_default": [
         {
           "@context": "https://schema.org",
@@ -37,9 +37,38 @@
           "name": "BlinkVaani AI",
           "url": "https://www.blinkvaani.in/",
           "logo": "https://www.blinkvaani.in/android-chrome-512x512.png",
+          "sameAs": [
+            "https://github.com/blinkvaani-tech/blinkvaani"
+          ],
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Someshwarnagar, Baramati",
+            "addressRegion": "Maharashtra",
+            "addressCountry": "IN"
+          },
           "department": {
             "@type": "CollegeOrUniversity",
             "name": "Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati"
+          },
+          "member": [
+            {
+              "@type": "Person",
+              "name": "Bhumika Vilas Chavan"
+            },
+            {
+              "@type": "Person",
+              "name": "Trupti Vitthal Jadhav"
+            }
+          ],
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "Academic & Accessibility Inquiries",
+            "url": "https://www.blinkvaani.in/contact",
+            "availableLanguage": [
+              "English",
+              "Hindi",
+              "Marathi"
+            ]
           }
         },
         {
@@ -50,8 +79,26 @@
           "operatingSystem": "Web Browser, Windows 11",
           "url": "https://www.blinkvaani.in/",
           "image": "https://www.blinkvaani.in/og-image.png",
+          "screenshot": "https://www.blinkvaani.in/og-image.png",
           "description": "Convert intentional eye blinks into text and speech with BlinkVaani AI, an accessible communication platform using AI, computer vision and Morse code.",
           "isAccessibleForFree": true,
+          "inLanguage": [
+            "en",
+            "hi",
+            "mr"
+          ],
+          "softwareHelp": {
+            "@type": "WebPage",
+            "url": "https://www.blinkvaani.in/faq"
+          },
+          "featureList": [
+            "Intentional eye-blink to ITU Morse code decoding",
+            "Browser-local MediaPipe Face Landmarker webcam processing",
+            "Multilingual Text-to-Speech in English, Hindi, and Marathi",
+            "4-stage personalized eye-blink calibration",
+            "Row-column scanning virtual keyboard and quick phrases",
+            "Consented caregiver messaging and assistance alerts"
+          ],
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -60,11 +107,19 @@
           "creator": [
             {
               "@type": "Person",
-              "name": "Bhumika Vilas Chavan"
+              "name": "Bhumika Vilas Chavan",
+              "affiliation": {
+                "@type": "CollegeOrUniversity",
+                "name": "Sharadchandra Pawar College of Engineering and Technology"
+              }
             },
             {
               "@type": "Person",
-              "name": "Trupti Vitthal Jadhav"
+              "name": "Trupti Vitthal Jadhav",
+              "affiliation": {
+                "@type": "CollegeOrUniversity",
+                "name": "Sharadchandra Pawar College of Engineering and Technology"
+              }
             }
           ]
         }
@@ -84,7 +139,7 @@
       "schemaType": "AboutPage",
       "ogType": "website",
       "breadcrumbLabel": "About Project",
-      "lastmod": "2026-12-15",
+      "lastmod": "2026-12-16",
       "structured_data_default": [
         {
           "@context": "https://schema.org",
@@ -92,6 +147,14 @@
           "name": "About BlinkVaani AI | Eye-Blink Communication Project",
           "description": "Discover the motivation, objectives and academic research behind BlinkVaani AI, an eye-blink-based assistive communication project.",
           "url": "https://www.blinkvaani.in/about",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -132,7 +195,7 @@
       "schemaType": "WebPage",
       "ogType": "website",
       "breadcrumbLabel": "Features",
-      "lastmod": "2026-12-15",
+      "lastmod": "2026-12-16",
       "structured_data_default": [
         {
           "@context": "https://schema.org",
@@ -140,6 +203,14 @@
           "name": "Eye-Blink Communication Features | BlinkVaani AI",
           "description": "Explore eye-to-text communication, speech synthesis, personalized calibration, Morse decoding, virtual keyboards and caregiver support.",
           "url": "https://www.blinkvaani.in/features",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -163,6 +234,43 @@
               "item": "https://www.blinkvaani.in/features"
             }
           ]
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          "name": "BlinkVaani AI Assistive Communication Features",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Eye-to-Text Morse Decoding"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Multilingual Speech Output (English, Hindi, Marathi)"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "4-Stage Personal Blink Calibration"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "name": "Row-Column Scanning Virtual Keyboard"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
+              "name": "Consented Caregiver Alerting"
+            },
+            {
+              "@type": "ListItem",
+              "position": 6,
+              "name": "Guest Demo Studio Without Account"
+            }
+          ]
         }
       ]
     },
@@ -180,7 +288,7 @@
       "schemaType": "WebPage",
       "ogType": "website",
       "breadcrumbLabel": "How It Works",
-      "lastmod": "2026-12-15",
+      "lastmod": "2026-12-16",
       "structured_data_default": [
         {
           "@context": "https://schema.org",
@@ -188,6 +296,14 @@
           "name": "How Eye-Blink Morse Code Communication Works | BlinkVaani AI",
           "description": "Learn how BlinkVaani AI detects intentional eye blinks, calculates eye aspect ratio and converts Morse code into meaningful text and speech.",
           "url": "https://www.blinkvaani.in/how-it-works",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -211,6 +327,38 @@
               "item": "https://www.blinkvaani.in/how-it-works"
             }
           ]
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          "name": "How to Communicate Using Eye Blinks with BlinkVaani AI",
+          "description": "Learn how BlinkVaani AI detects intentional eye blinks, calculates eye aspect ratio and converts Morse code into meaningful text and speech.",
+          "step": [
+            {
+              "@type": "HowToStep",
+              "position": 1,
+              "name": "Capture Webcam Landmarks Locally",
+              "text": "Browser MediaPipe Face Landmarker or desktop Dlib detects six eye-contour vertices around each eye."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 2,
+              "name": "Measure Eye Aspect Ratio & Quality",
+              "text": "Compute bilateral EAR while gating poor lighting, multi-face distractions, or asymmetric angles."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 3,
+              "name": "Classify Intentional Blinks Into Morse Code",
+              "text": "Ignore quick natural reflex blinks and convert short and long intentional holds into ITU Morse dots and dashes."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 4,
+              "name": "Generate Text, Speech & Alerts",
+              "text": "Commit letters on calibrated pauses, use predictive suggestions, speak aloud, or notify a linked caregiver."
+            }
+          ]
         }
       ]
     },
@@ -228,7 +376,7 @@
       "schemaType": "WebPage",
       "ogType": "website",
       "breadcrumbLabel": "Research & ML",
-      "lastmod": "2026-12-15",
+      "lastmod": "2026-12-16",
       "structured_data_default": [
         {
           "@context": "https://schema.org",
@@ -236,6 +384,14 @@
           "name": "Machine Learning & Eye-Blink Research | BlinkVaani AI",
           "description": "Explore BlinkVaani AI's computer vision architecture, blink classification algorithms, research methodology and field trial evaluation.",
           "url": "https://www.blinkvaani.in/research",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -259,6 +415,45 @@
               "item": "https://www.blinkvaani.in/research"
             }
           ]
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "ScholarlyArticle",
+          "headline": "Decoding of Morse Code from Eye Blinks Using Machine Learning",
+          "description": "Explore BlinkVaani AI's computer vision architecture, blink classification algorithms, research methodology and field trial evaluation.",
+          "url": "https://www.blinkvaani.in/research",
+          "inLanguage": "en",
+          "keywords": [
+            "Eye Aspect Ratio",
+            "Eye blink classification",
+            "Morse code assistive communication",
+            "Machine learning",
+            "MediaPipe",
+            "Dlib"
+          ],
+          "author": [
+            {
+              "@type": "Person",
+              "name": "Bhumika Vilas Chavan",
+              "affiliation": {
+                "@type": "CollegeOrUniversity",
+                "name": "Sharadchandra Pawar College of Engineering and Technology"
+              }
+            },
+            {
+              "@type": "Person",
+              "name": "Trupti Vitthal Jadhav",
+              "affiliation": {
+                "@type": "CollegeOrUniversity",
+                "name": "Sharadchandra Pawar College of Engineering and Technology"
+              }
+            }
+          ],
+          "publisher": {
+            "@type": "Organization",
+            "name": "BlinkVaani AI",
+            "url": "https://www.blinkvaani.in/"
+          }
         }
       ]
     },
@@ -276,7 +471,7 @@
       "schemaType": "WebPage",
       "ogType": "website",
       "breadcrumbLabel": "Our Team",
-      "lastmod": "2026-12-15",
+      "lastmod": "2026-12-16",
       "structured_data_default": [
         {
           "@context": "https://schema.org",
@@ -284,6 +479,14 @@
           "name": "Meet Our Team & Project Guide | BlinkVaani AI",
           "description": "Meet the Computer Engineering students and project guide behind the BlinkVaani AI assistive communication research project.",
           "url": "https://www.blinkvaani.in/team",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -369,6 +572,14 @@
           "name": "Eye-Blink Communication Guides & Resources | BlinkVaani AI",
           "description": "Read educational technical guides covering Eye Aspect Ratio, eye-blink Morse decoding, MediaPipe vs Dlib tracking and browser webcam privacy.",
           "url": "https://www.blinkvaani.in/resources",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -390,6 +601,43 @@
               "position": 2,
               "name": "Resources",
               "item": "https://www.blinkvaani.in/resources"
+            }
+          ]
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          "name": "BlinkVaani AI Technical Guides & Resources",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "url": "https://www.blinkvaani.in/resources/how-eye-blink-communication-works",
+              "name": "How Eye-Blink Communication Works"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "url": "https://www.blinkvaani.in/resources/eye-aspect-ratio-explained",
+              "name": "What Is the Eye Aspect Ratio (EAR)?"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "url": "https://www.blinkvaani.in/resources/morse-code-for-eye-blinks",
+              "name": "How Morse Code Converts Blinks Into Text"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "url": "https://www.blinkvaani.in/resources/mediapipe-vs-dlib-eye-tracking",
+              "name": "MediaPipe vs Dlib for Eye-Blink Detection"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
+              "url": "https://www.blinkvaani.in/resources/privacy-in-browser-computer-vision",
+              "name": "Privacy in Browser-Based Computer Vision"
             }
           ]
         }
@@ -462,6 +710,14 @@
           "name": "How Eye-Blink Communication Works | BlinkVaani AI Guide",
           "description": "Understand how eye-blink communication captures eyelid timing, filters natural blinks, decodes Morse code and generates spoken voice.",
           "url": "https://www.blinkvaani.in/resources/how-eye-blink-communication-works",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -497,10 +753,18 @@
           "@type": "Article",
           "headline": "How Eye-Blink Communication Works",
           "description": "Understand how eye-blink communication captures eyelid timing, filters natural blinks, decodes Morse code and generates spoken voice.",
+          "articleSection": "Foundations Guide",
+          "keywords": "How to communicate using eye blinks",
+          "wordCount": 157,
+          "inLanguage": "en",
           "datePublished": "2026-12-15",
           "dateModified": "2026-12-15",
           "mainEntityOfPage": "https://www.blinkvaani.in/resources/how-eye-blink-communication-works",
           "image": "https://www.blinkvaani.in/og-image.png",
+          "isPartOf": {
+            "@type": "CollectionPage",
+            "url": "https://www.blinkvaani.in/resources"
+          },
           "author": {
             "@type": "Organization",
             "name": "BlinkVaani AI Project Team",
@@ -580,6 +844,14 @@
           "name": "Eye Aspect Ratio (EAR) Blink Detection Explained | BlinkVaani AI",
           "description": "Learn the Eye Aspect Ratio (EAR) formula used in computer vision to detect eye blinks reliably across different webcam distances.",
           "url": "https://www.blinkvaani.in/resources/eye-aspect-ratio-explained",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -615,10 +887,18 @@
           "@type": "Article",
           "headline": "What Is the Eye Aspect Ratio (EAR)?",
           "description": "Learn the Eye Aspect Ratio (EAR) formula used in computer vision to detect eye blinks reliably across different webcam distances.",
+          "articleSection": "Computer Vision Math",
+          "keywords": "Eye aspect ratio detection",
+          "wordCount": 155,
+          "inLanguage": "en",
           "datePublished": "2026-12-15",
           "dateModified": "2026-12-15",
           "mainEntityOfPage": "https://www.blinkvaani.in/resources/eye-aspect-ratio-explained",
           "image": "https://www.blinkvaani.in/og-image.png",
+          "isPartOf": {
+            "@type": "CollectionPage",
+            "url": "https://www.blinkvaani.in/resources"
+          },
           "author": {
             "@type": "Organization",
             "name": "BlinkVaani AI Project Team",
@@ -698,6 +978,14 @@
           "name": "Morse Code Eye-Blink Communication Guide | BlinkVaani AI",
           "description": "See how ITU Morse code dots, dashes, letter pauses and word spaces combine with blink timing and predictive keyboards.",
           "url": "https://www.blinkvaani.in/resources/morse-code-for-eye-blinks",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -733,10 +1021,18 @@
           "@type": "Article",
           "headline": "How Morse Code Converts Blinks Into Text",
           "description": "See how ITU Morse code dots, dashes, letter pauses and word spaces combine with blink timing and predictive keyboards.",
+          "articleSection": "Morse Timing Design",
+          "keywords": "Morse code communication using a webcam",
+          "wordCount": 156,
+          "inLanguage": "en",
           "datePublished": "2026-12-15",
           "dateModified": "2026-12-15",
           "mainEntityOfPage": "https://www.blinkvaani.in/resources/morse-code-for-eye-blinks",
           "image": "https://www.blinkvaani.in/og-image.png",
+          "isPartOf": {
+            "@type": "CollectionPage",
+            "url": "https://www.blinkvaani.in/resources"
+          },
           "author": {
             "@type": "Organization",
             "name": "BlinkVaani AI Project Team",
@@ -816,6 +1112,14 @@
           "name": "MediaPipe vs Dlib Eye-Blink Detection | BlinkVaani AI",
           "description": "Compare browser-based MediaPipe Face Landmarker with local OpenCV and Dlib 68-landmark detection for hybrid assistive software.",
           "url": "https://www.blinkvaani.in/resources/mediapipe-vs-dlib-eye-tracking",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -851,10 +1155,18 @@
           "@type": "Article",
           "headline": "MediaPipe vs Dlib for Eye-Blink Detection",
           "description": "Compare browser-based MediaPipe Face Landmarker with local OpenCV and Dlib 68-landmark detection for hybrid assistive software.",
+          "articleSection": "Architecture Comparison",
+          "keywords": "MediaPipe eye blink detection",
+          "wordCount": 146,
+          "inLanguage": "en",
           "datePublished": "2026-12-15",
           "dateModified": "2026-12-15",
           "mainEntityOfPage": "https://www.blinkvaani.in/resources/mediapipe-vs-dlib-eye-tracking",
           "image": "https://www.blinkvaani.in/og-image.png",
+          "isPartOf": {
+            "@type": "CollectionPage",
+            "url": "https://www.blinkvaani.in/resources"
+          },
           "author": {
             "@type": "Organization",
             "name": "BlinkVaani AI Project Team",
@@ -933,6 +1245,14 @@
           "name": "Privacy in Browser Eye-Blink Computer Vision | BlinkVaani AI",
           "description": "Learn how BlinkVaani AI isolates webcam frames locally, enforces loopback camera rules and protects user communication drafts.",
           "url": "https://www.blinkvaani.in/resources/privacy-in-browser-computer-vision",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -968,10 +1288,18 @@
           "@type": "Article",
           "headline": "Privacy in Browser-Based Computer Vision",
           "description": "Learn how BlinkVaani AI isolates webcam frames locally, enforces loopback camera rules and protects user communication drafts.",
+          "articleSection": "Security & Privacy",
+          "keywords": "Computer vision assistive technology",
+          "wordCount": 120,
+          "inLanguage": "en",
           "datePublished": "2026-12-15",
           "dateModified": "2026-12-15",
           "mainEntityOfPage": "https://www.blinkvaani.in/resources/privacy-in-browser-computer-vision",
           "image": "https://www.blinkvaani.in/og-image.png",
+          "isPartOf": {
+            "@type": "CollectionPage",
+            "url": "https://www.blinkvaani.in/resources"
+          },
           "author": {
             "@type": "Organization",
             "name": "BlinkVaani AI Project Team",
@@ -1010,6 +1338,14 @@
           "name": "Eye-Blink Communication FAQ | BlinkVaani AI",
           "description": "Find answers to common questions about BlinkVaani AI guest demo mode, webcam privacy, Morse decoding, Hindi and Marathi support and calibration.",
           "url": "https://www.blinkvaani.in/faq",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -1120,6 +1456,14 @@
           "name": "Contact BlinkVaani AI | Feedback & Project Inquiries",
           "description": "Contact the BlinkVaani AI project team for academic inquiries, accessibility feedback, technical support and research-related questions.",
           "url": "https://www.blinkvaani.in/contact",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -1168,6 +1512,14 @@
           "name": "Privacy Policy, Consent & Terms | BlinkVaani AI",
           "description": "Understand BlinkVaani AI's local camera frame processing, temporary guest mode, consented caregiver alerts and academic prototype limitations.",
           "url": "https://www.blinkvaani.in/privacy",
+          "inLanguage": "en",
+          "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": [
+              "h1",
+              ".pub-lead"
+            ]
+          },
           "isPartOf": {
             "@type": "WebSite",
             "name": "BlinkVaani AI",
@@ -1330,6 +1682,235 @@
       "structured_data_default": []
     }
   ],
+  "semantic_sections": {
+    "/": [
+      {
+        "heading": "Your Eyes. Your Voice. Assistive Communication Without Barriers",
+        "paragraphs": [
+          "BlinkVaani AI is an accessible eye-blink-to-text and eye-blink-to-speech academic prototype developed in the Department of Computer Engineering at Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati (Savitribai Phule Pune University, 2026–2027).",
+          "Using standard webcam video—processed locally in your browser via MediaPipe Face Landmarker or on Windows desktop via OpenCV and 68-point Dlib landmarks—BlinkVaani filters natural involuntary reflex blinks from intentional dot, dash, and control closures."
+        ],
+        "links": [
+          {
+            "label": "Try Communication Studio as Guest",
+            "path": "/guest"
+          },
+          {
+            "label": "Sign in to Workspace",
+            "path": "/login"
+          }
+        ]
+      },
+      {
+        "heading": "Core Capabilities",
+        "items": [
+          "Eye-to-Text Morse Decoding: short intentional blinks map to dots and long closures map to dashes with calibrated letter and word pauses.",
+          "Eye-to-Speech Voice Output: converts composed messages to spoken audio in English (en-US), Hindi (hi-IN), and Marathi (mr-IN).",
+          "4-Stage Personal Calibration: tunes open-eye, natural reflex, dot, dash, and control blink cutoffs per person.",
+          "Row-Column Virtual Keyboard & Quick Phrases: hands-free blink scanning across predicted words, urgent phrases, and actions.",
+          "Consented Caregiver Portal & Machine Learning Workbench: opt-in caregiver alerts plus participant-separated classifier training and evaluation."
+        ],
+        "links": [
+          {
+            "label": "Explore All Features",
+            "path": "/features"
+          },
+          {
+            "label": "See the 4-Stage Pipeline",
+            "path": "/how-it-works"
+          }
+        ]
+      },
+      {
+        "heading": "Academic Team, Guide & Research",
+        "paragraphs": [
+          "Decoding of Morse Code from Eye Blinks Using Machine Learning — developed by Bhumika Vilas Chavan and Trupti Vitthal Jadhav under the guidance of Prof. Dhumal S.N. (Department of Computer Engineering, Sharadchandra Pawar College of Engineering and Technology)."
+        ],
+        "links": [
+          {
+            "label": "Meet Our Team & Academic Details",
+            "path": "/team"
+          },
+          {
+            "label": "Read Machine Learning Methodology",
+            "path": "/research"
+          },
+          {
+            "label": "Read Technical Guides",
+            "path": "/resources"
+          },
+          {
+            "label": "Frequently Asked Questions",
+            "path": "/faq"
+          }
+        ]
+      }
+    ],
+    "/about": [
+      {
+        "heading": "Problem Statement & Motivation",
+        "paragraphs": [
+          "People facing severe speech or motor impairments often cannot operate touchscreens, mice, or voice keyboards reliably, while dedicated clinical eye-gaze hardware can be expensive and inflexible.",
+          "Voluntary eyelid control frequently remains dependable. BlinkVaani AI investigates how standard webcams, Eye Aspect Ratio geometry, adaptive calibration, and ITU Morse timing can provide an accessible communication software prototype."
+        ]
+      },
+      {
+        "heading": "Hybrid Computer Vision Architecture",
+        "items": [
+          "Browser WebAssembly mode: MediaPipe Face Landmarker runs locally inside the user's browser on www.blinkvaani.in with zero cloud frame uploads.",
+          "Windows Desktop mode: OpenCV and Dlib 68-landmark detection operate locally on localhost alongside scikit-learn classifiers.",
+          "Guest & Registered Separation: immediate interactive testing via /guest without creating an account, plus consented PostgreSQL storage for registered communicators and caregivers."
+        ],
+        "links": [
+          {
+            "label": "Explore Technical Features",
+            "path": "/features"
+          },
+          {
+            "label": "Compare MediaPipe vs Dlib",
+            "path": "/resources/mediapipe-vs-dlib-eye-tracking"
+          }
+        ]
+      }
+    ],
+    "/features": [
+      {
+        "heading": "Key Accessibility & AI Features",
+        "items": [
+          "Live Eye-Blink Morse Composer: real-time Eye Aspect Ratio waveform, dot/dash decoder, undo/redo, predictive words, and instant text export.",
+          "Multilingual Support (English, Hindi, Marathi): localized workspace controls, quick phrases, and SpeechSynthesis playback.",
+          "Guided Calibration Profiles: four guided steps measure comfortable open EAR, natural reflex blinks, short dots, and long dashes.",
+          "Scanning Virtual Keyboard: control blink toggles hands-free row-and-column scanning over alphabet keys, phrases, Speak, and Save.",
+          "Role-Isolated Dashboards: dedicated communicator workspace, caregiver alert acknowledgment inbox, and 15-module administrator analytics portal."
+        ],
+        "links": [
+          {
+            "label": "How Eye-Blink Decoding Works",
+            "path": "/how-it-works"
+          },
+          {
+            "label": "Read the Eye-Blink Communication Guide",
+            "path": "/resources/how-eye-blink-communication-works"
+          }
+        ]
+      }
+    ],
+    "/how-it-works": [
+      {
+        "heading": "Four-Stage Eye-Blink Communication Pipeline",
+        "items": [
+          "Stage 1 — Facial & Eye Landmark Alignment: locate six contour vertices per eye using MediaPipe in the browser or 68-point Dlib on desktop.",
+          "Stage 2 — Eye Aspect Ratio & Quality Gating: compute bilateral EAR = (||p2 - p6|| + ||p3 - p5||) / (2 * ||p1 - p4||) while filtering dark frames, excessive left/right asymmetry (> 0.21), or multiple faces.",
+          "Stage 3 — Hysteresis State Machine & Blink Classification: close below calibrated cutoff, reopen past 1.06x cutoff, ignore brief natural reflex blinks, map short holds to dots and longer holds to dashes, and commit letters on pauses.",
+          "Stage 4 — Word Prediction, Multilingual Speech & Alerts: complete words, trigger browser Text-to-Speech in English/Hindi/Marathi, or send consented caregiver notifications."
+        ],
+        "links": [
+          {
+            "label": "Eye Aspect Ratio (EAR) Mathematical Guide",
+            "path": "/resources/eye-aspect-ratio-explained"
+          },
+          {
+            "label": "Morse Timing & Calibration Guide",
+            "path": "/resources/morse-code-for-eye-blinks"
+          }
+        ]
+      }
+    ],
+    "/research": [
+      {
+        "heading": "11-Feature Blink Representation & Participant Separation",
+        "paragraphs": [
+          "Each recorded closure outputs 11 continuous features: duration, min_ratio, mean_ratio, max_ratio, std_ratio, left_ratio, right_ratio, symmetry, closure_speed, reopening_speed, and sample count.",
+          "Dataset splits keep all samples from any participant on one side of GroupKFold or group-based holdout folds to prevent subject-leakage bias when evaluating Logistic Regression, SVM, Decision Tree, and Random Forest models."
+        ],
+        "items": [
+          "Classifiers compared: Logistic Regression, Support Vector Machine (SVM), Decision Tree, and Random Forest via scikit-learn.",
+          "Low-confidence gating: predictions below the confidence margin defer safely to calibrated timing rules.",
+          "Cross-engine safeguard: desktop Dlib-trained models are never applied directly to browser MediaPipe landmarks without independent validation."
+        ],
+        "links": [
+          {
+            "label": "MediaPipe vs Dlib Vision Comparison",
+            "path": "/resources/mediapipe-vs-dlib-eye-tracking"
+          },
+          {
+            "label": "About the Academic Project",
+            "path": "/about"
+          }
+        ]
+      }
+    ],
+    "/team": [
+      {
+        "heading": "Project Team Members",
+        "items": [
+          "Bhumika Vilas Chavan (Project Team Member, Computer Engineering, Batch 2026–2027): Final-year Computer Engineering student leading machine learning blink classification pipelines, administrator analytics workflows, and dataset evaluation.",
+          "Trupti Vitthal Jadhav (Project Team Member, Computer Engineering, Batch 2026–2027): Final-year Computer Engineering student focused on computer vision eye-landmark detection, calibration, Morse decoding, and accessible frontend communication."
+        ]
+      },
+      {
+        "heading": "Academic Guidance & Institution",
+        "paragraphs": [
+          "Guided by Prof. Dhumal S.N. (Project Guide, Department of Computer Engineering).",
+          "Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati — Affiliated to Savitribai Phule Pune University. Project Title: Decoding of Morse Code from Eye Blinks Using Machine Learning (2026–2027)."
+        ],
+        "links": [
+          {
+            "label": "Contact Project Team",
+            "path": "/contact"
+          },
+          {
+            "label": "Try Communication Demo",
+            "path": "/guest"
+          }
+        ]
+      }
+    ],
+    "/contact": [
+      {
+        "heading": "Academic Inquiry & Accessibility Feedback",
+        "paragraphs": [
+          "Use the online contact form on www.blinkvaani.in/contact to share accessibility feedback, technical review notes, or academic inquiries with the Department of Computer Engineering team at Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati."
+        ],
+        "items": [
+          "Project Guide: Prof. Dhumal S.N.",
+          "Team Members: Bhumika Vilas Chavan, Trupti Vitthal Jadhav",
+          "University & Batch: Savitribai Phule Pune University (2026–2027)"
+        ],
+        "links": [
+          {
+            "label": "Meet Our Team",
+            "path": "/team"
+          },
+          {
+            "label": "Read Privacy & Terms",
+            "path": "/privacy"
+          }
+        ]
+      }
+    ],
+    "/privacy": [
+      {
+        "heading": "On-Device Camera Privacy & Data Consent",
+        "items": [
+          "Zero video storage: browser MediaPipe landmarks execute strictly inside tab memory and desktop OpenCV/Dlib stays isolated on localhost; /api/camera rejects remote WebSocket connections on cloud deployments.",
+          "Ephemeral Guest Mode: /guest never stores drafts, blink history, or calibration profiles in permanent server databases.",
+          "Consented account controls: registered communicators control history retention windows (7, 30, 90 days, or keep until deleted), caregiver sharing toggles, JSON export, and permanent deletion.",
+          "Academic Prototype Scope: BlinkVaani AI is a Computer Engineering academic prototype and is not a certified medical or emergency life-safety device."
+        ],
+        "links": [
+          {
+            "label": "Privacy in Browser Computer Vision Guide",
+            "path": "/resources/privacy-in-browser-computer-vision"
+          },
+          {
+            "label": "Read FAQ",
+            "path": "/faq"
+          }
+        ]
+      }
+    ]
+  },
   "articles": [
     {
       "slug": "how-eye-blink-communication-works",

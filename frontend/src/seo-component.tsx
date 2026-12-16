@@ -26,6 +26,23 @@ function upsertLink(rel: string, href: string) {
   el.setAttribute("href", href);
 }
 
+function upsertHreflang(hreflang: string, href: string) {
+  let el = document.head.querySelector<HTMLLinkElement>(
+    `link[rel="alternate"][hreflang="${hreflang}"]`,
+  );
+  if (!el) {
+    el = document.createElement("link");
+    el.setAttribute("rel", "alternate");
+    el.setAttribute("hreflang", hreflang);
+    document.head.appendChild(el);
+  }
+  el.setAttribute("href", href);
+}
+
+function removeMeta(attr: "name" | "property", key: string) {
+  document.head.querySelectorAll(`meta[${attr}="${key}"]`).forEach((el) => el.remove());
+}
+
 export function SeoHead({
   pageKey,
   pathname,
@@ -45,8 +62,19 @@ export function SeoHead({
     document.documentElement.lang = uiLanguage || "en";
     document.title = meta.title;
     upsertMeta("name", "description", meta.description);
+    upsertMeta("name", "author", "BlinkVaani AI Project Team");
     upsertMeta("name", "robots", tags.robots);
     upsertLink("canonical", tags.canonical);
+
+    if (meta.indexable) {
+      upsertHreflang("en-IN", tags.canonical);
+      upsertHreflang("en", tags.canonical);
+      upsertHreflang("x-default", tags.canonical);
+    } else {
+      document.head
+        .querySelectorAll('link[rel="alternate"][hreflang]')
+        .forEach((el) => el.remove());
+    }
 
     upsertMeta("property", "og:title", meta.title);
     upsertMeta("property", "og:description", meta.description);
@@ -55,7 +83,20 @@ export function SeoHead({
     upsertMeta("property", "og:site_name", "BlinkVaani AI");
     upsertMeta("property", "og:image", tags.image);
     upsertMeta("property", "og:image:alt", tags.imageAlt);
+    upsertMeta("property", "og:image:type", "image/png");
+    upsertMeta("property", "og:image:width", "1200");
+    upsertMeta("property", "og:image:height", "630");
     upsertMeta("property", "og:locale", tags.locale);
+
+    if (meta.article) {
+      upsertMeta("property", "article:published_time", meta.article.publishedAt);
+      upsertMeta("property", "article:modified_time", meta.article.updatedAt);
+      upsertMeta("property", "article:section", meta.article.kicker);
+    } else {
+      removeMeta("property", "article:published_time");
+      removeMeta("property", "article:modified_time");
+      removeMeta("property", "article:section");
+    }
 
     upsertMeta("name", "twitter:card", "summary_large_image");
     upsertMeta("name", "twitter:title", meta.title);

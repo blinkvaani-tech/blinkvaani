@@ -73,6 +73,8 @@ jobs:
           test -f frontend/public/site.webmanifest
           test -f frontend/public/robots.txt
           test -f frontend/public/sitemap.xml
+          test -f frontend/public/feed.xml
+          test -f frontend/public/llms.txt
           test -f frontend/public/_headers
           grep -q "Permissions-Policy: camera=(self)" frontend/public/_headers
           for f in vision_wasm_internal.js vision_wasm_internal.wasm vision_wasm_module_internal.js vision_wasm_module_internal.wasm; do

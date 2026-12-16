@@ -96,6 +96,16 @@ class PublicWebAndHostingTests(unittest.TestCase):
         article = self.client.get("/resources/eye-aspect-ratio-explained").text
         self.assertIn('"@type": "Article"', article)
 
+        how_to = self.client.get("/how-it-works").text
+        self.assertIn('"@type": "HowTo"', how_to)
+
+        research = self.client.get("/research").text
+        self.assertIn('"@type": "ScholarlyArticle"', research)
+
+        team = self.client.get("/team").text
+        self.assertIn("Bhumika Vilas Chavan", team)
+        self.assertIn("Trupti Vitthal Jadhav", team)
+
         not_found = self.client.get("/unknown-missing-seo-route")
         self.assertEqual(not_found.status_code, 404)
         self.assertEqual(not_found.headers.get("x-robots-tag"), "noindex, nofollow")
@@ -117,6 +127,7 @@ class PublicWebAndHostingTests(unittest.TestCase):
 
         sitemap = self.client.get("/sitemap.xml")
         self.assertEqual(sitemap.status_code, 200)
+        self.assertIn("<image:loc>https://www.blinkvaani.in/og-image.png</image:loc>", sitemap.text)
         root = ET.fromstring(sitemap.text)
         ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text for el in root.findall("s:url/s:loc", ns)]
@@ -127,6 +138,14 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertIn("https://www.blinkvaani.in/faq", locs)
         for excluded in ("/login", "/register", "/guest", "/dashboard", "/caregiver", "/admin", "/api"):
             self.assertFalse(any(excluded in u for u in locs), excluded)
+
+        feed = self.client.get("/feed.xml")
+        self.assertEqual(feed.status_code, 200)
+        self.assertIn("<rss version=\"2.0\"", feed.text)
+
+        llms = self.client.get("/llms.txt")
+        self.assertEqual(llms.status_code, 200)
+        self.assertIn("BlinkVaani AI", llms.text)
 
     def test_configured_domain_host_and_origin_enforcement(self):
         ok = self.client.get("/api/info", headers={"Host": "blinkvaani.in"})

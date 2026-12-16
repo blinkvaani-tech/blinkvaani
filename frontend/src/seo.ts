@@ -90,9 +90,26 @@ export function buildStructuredData(
         name: ACADEMIC_INFO.applicationName,
         url: `${cleanBase}/`,
         logo: logoUrl,
+        sameAs: [ACADEMIC_INFO.repositoryUrl],
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: "Someshwarnagar, Baramati",
+          addressRegion: "Maharashtra",
+          addressCountry: "IN",
+        },
         department: {
           "@type": "CollegeOrUniversity",
           name: `${ACADEMIC_INFO.college}, ${ACADEMIC_INFO.collegeLocation}`,
+        },
+        member: TEAM_MEMBERS.map((member) => ({
+          "@type": "Person",
+          name: member.name,
+        })),
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "Academic & Accessibility Inquiries",
+          url: `${cleanBase}/contact`,
+          availableLanguage: ["English", "Hindi", "Marathi"],
         },
       },
       {
@@ -103,8 +120,22 @@ export function buildStructuredData(
         operatingSystem: "Web Browser, Windows 11",
         url: `${cleanBase}/`,
         image: ogImageUrl,
+        screenshot: ogImageUrl,
         description: meta.description,
         isAccessibleForFree: true,
+        inLanguage: ["en", "hi", "mr"],
+        softwareHelp: {
+          "@type": "WebPage",
+          url: `${cleanBase}/faq`,
+        },
+        featureList: [
+          "Intentional eye-blink to ITU Morse code decoding",
+          "Browser-local MediaPipe Face Landmarker webcam processing",
+          "Multilingual Text-to-Speech in English, Hindi, and Marathi",
+          "4-stage personalized eye-blink calibration",
+          "Row-column scanning virtual keyboard and quick phrases",
+          "Consented caregiver messaging and assistance alerts",
+        ],
         offers: {
           "@type": "Offer",
           price: "0",
@@ -113,6 +144,10 @@ export function buildStructuredData(
         creator: TEAM_MEMBERS.map((member) => ({
           "@type": "Person",
           name: member.name,
+          affiliation: {
+            "@type": "CollegeOrUniversity",
+            name: ACADEMIC_INFO.college,
+          },
         })),
       },
     ];
@@ -155,6 +190,11 @@ export function buildStructuredData(
       name: meta.title,
       description: meta.description,
       url: pageUrl,
+      inLanguage: "en",
+      speakable: {
+        "@type": "SpeakableSpecification",
+        cssSelector: ["h1", ".pub-lead"],
+      },
       isPartOf: {
         "@type": "WebSite",
         name: ACADEMIC_INFO.applicationName,
@@ -167,6 +207,107 @@ export function buildStructuredData(
       itemListElement: breadcrumbs,
     },
   ];
+
+  if (meta.path === "/features") {
+    graph.push({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: "BlinkVaani AI Assistive Communication Features",
+      itemListElement: [
+        "Eye-to-Text Morse Decoding",
+        "Multilingual Speech Output (English, Hindi, Marathi)",
+        "4-Stage Personal Blink Calibration",
+        "Row-Column Scanning Virtual Keyboard",
+        "Consented Caregiver Alerting",
+        "Guest Demo Studio Without Account",
+      ].map((name, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name,
+      })),
+    });
+  }
+
+  if (meta.path === "/how-it-works") {
+    graph.push({
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: "How to Communicate Using Eye Blinks with BlinkVaani AI",
+      description: meta.description,
+      step: [
+        {
+          "@type": "HowToStep",
+          position: 1,
+          name: "Capture Webcam Landmarks Locally",
+          text: "Browser MediaPipe Face Landmarker or desktop Dlib detects six eye-contour vertices around each eye.",
+        },
+        {
+          "@type": "HowToStep",
+          position: 2,
+          name: "Measure Eye Aspect Ratio & Quality",
+          text: "Compute bilateral EAR while gating poor lighting, multi-face distractions, or asymmetric angles.",
+        },
+        {
+          "@type": "HowToStep",
+          position: 3,
+          name: "Classify Intentional Blinks Into Morse Code",
+          text: "Ignore quick natural reflex blinks and convert short and long intentional holds into ITU Morse dots and dashes.",
+        },
+        {
+          "@type": "HowToStep",
+          position: 4,
+          name: "Generate Text, Speech & Alerts",
+          text: "Commit letters on calibrated pauses, use predictive suggestions, speak aloud, or notify a linked caregiver.",
+        },
+      ],
+    });
+  }
+
+  if (meta.path === "/research") {
+    graph.push({
+      "@context": "https://schema.org",
+      "@type": "ScholarlyArticle",
+      headline: ACADEMIC_INFO.academicTitle,
+      description: meta.description,
+      url: pageUrl,
+      inLanguage: "en",
+      keywords: [
+        "Eye Aspect Ratio",
+        "Eye blink classification",
+        "Morse code assistive communication",
+        "Machine learning",
+        "MediaPipe",
+        "Dlib",
+      ],
+      author: TEAM_MEMBERS.map((m) => ({
+        "@type": "Person",
+        name: m.name,
+        affiliation: {
+          "@type": "CollegeOrUniversity",
+          name: ACADEMIC_INFO.college,
+        },
+      })),
+      publisher: {
+        "@type": "Organization",
+        name: ACADEMIC_INFO.applicationName,
+        url: `${cleanBase}/`,
+      },
+    });
+  }
+
+  if (meta.path === "/resources") {
+    graph.push({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: "BlinkVaani AI Technical Guides & Resources",
+      itemListElement: RESOURCE_ARTICLES.map((art, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        url: canonicalUrlFor(art.path, cleanBase),
+        name: art.title,
+      })),
+    });
+  }
 
   if (meta.path === "/team") {
     graph.push({
@@ -214,15 +355,30 @@ export function buildStructuredData(
   }
 
   if (meta.article) {
+    const wordCount = [
+      meta.article.summary,
+      ...meta.article.sections.flatMap((s) => [s.heading, ...s.paragraphs]),
+    ]
+      .join(" ")
+      .trim()
+      .split(/\s+/).length;
     graph.push({
       "@context": "https://schema.org",
       "@type": "Article",
       headline: meta.article.title,
       description: meta.article.description,
+      articleSection: meta.article.kicker,
+      keywords: meta.article.primaryKeyword,
+      wordCount,
+      inLanguage: "en",
       datePublished: meta.article.publishedAt,
       dateModified: meta.article.updatedAt,
       mainEntityOfPage: pageUrl,
       image: ogImageUrl,
+      isPartOf: {
+        "@type": "CollectionPage",
+        url: `${cleanBase}/resources`,
+      },
       author: {
         "@type": "Organization",
         name: meta.article.author,

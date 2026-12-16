@@ -8,13 +8,44 @@ type Env = {
 };
 
 const CANONICAL_HOST = "www.blinkvaani.in";
-const REDIRECTED_HOSTS = new Set(["blinkvaani.in", "blinkvaani.pages.dev"]);
+const REDIRECTED_HOSTS = new Set([
+  "blinkvaani.in",
+  "blinkvaani.pages.dev",
+  "blinkvaani.blinkvaani-tech.workers.dev",
+]);
+const NOINDEX_PREFIXES = [
+  "/login",
+  "/register",
+  "/verify-email",
+  "/forgot-password",
+  "/reset-password",
+  "/guest",
+  "/dashboard",
+  "/caregiver",
+  "/admin",
+];
+
+const STATIC_EXT_RE =
+  /\.(?:js|css|wasm|png|jpg|jpeg|webp|svg|ico|json|webmanifest|txt|xml|task)$/i;
+
+function normalizeCanonicalPath(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    return pathname.replace(/\/+$/, "") || "/";
+  }
+  return pathname;
+}
+
+function isNoIndexPath(pathname: string): boolean {
+  return NOINDEX_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  );
+}
 
 /**
- * Cloudflare Worker entrypoint for Workers Builds (`Create an app` -> `npx wrangler deploy`).
+ * Cloudflare Worker entrypoint for Workers Builds (`npx wrangler deploy`).
  * - Proxies `/api/*` via the Pages Function implementation.
- * - Normalizes apex `blinkvaani.in`, HTTP, and production `blinkvaani.pages.dev` to `https://www.blinkvaani.in`.
- * - Returns genuine HTTP `404` HTML error responses (`X-Robots-Tag: noindex, nofollow`).
+ * - Normalizes apex `blinkvaani.in`, HTTP, preview/default hosts, and trailing slashes with 301 redirects to `https://www.blinkvaani.in`.
+ * - Enforces `X-Robots-Tag` directives for indexable vs private/workspace routes and returns HTTP 404 HTML for unknown paths.
  */
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -27,15 +58,28 @@ export default {
       .trim()
       .toLowerCase();
     const host = url.hostname.toLowerCase();
+    const isLocalHost =
+      host === "localhost" || host === "127.0.0.1" || host === "::1";
+    const isProductionAlias =
+      REDIRECTED_HOSTS.has(host) ||
+      host.endsWith(".pages.dev") ||
+      host.endsWith(".workers.dev");
     const isProductionHttp =
-      url.protocol === "http:" &&
-      (host === canonicalHost || REDIRECTED_HOSTS.has(host));
+      url.protocol === "http:" && (host === canonicalHost || isProductionAlias);
+    const normalizedPath = normalizeCanonicalPath(url.pathname);
+    const hasTrailingSlashRedirect =
+      url.pathname.length > 1 &&
+      url.pathname.endsWith("/") &&
+      !STATIC_EXT_RE.test(url.pathname);
 
     if (
+      !isLocalHost &&
       (request.method === "GET" || request.method === "HEAD") &&
-      (REDIRECTED_HOSTS.has(host) || isProductionHttp)
+      (isProductionAlias ||
+        isProductionHttp ||
+        (host === canonicalHost && hasTrailingSlashRedirect))
     ) {
-      const target = `https://${canonicalHost}${url.pathname}${url.search}`;
+      const target = `https://${canonicalHost}${normalizedPath}${url.search}`;
       return Response.redirect(target, 301);
     }
 
@@ -50,12 +94,36 @@ export default {
       headers.set("Content-Type", "text/html; charset=utf-8");
       headers.set("X-Robots-Tag", "noindex, nofollow");
       headers.set("Cache-Control", "no-store");
-      headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
-      return new Response(request.method === "HEAD" ? null : notFoundPage.body, {
-        status: 404,
-        headers,
-      });
+      headers.set(
+        "Permissions-Policy",
+        "camera=(self), microphone=(), geolocation=()",
+      );
+      return new Response(
+        request.method === "HEAD" ? null : notFoundPage.body,
+        {
+          status: 404,
+          headers,
+        },
+      );
     }
-    return assetResponse;
+
+    const headers = new Headers(assetResponse.headers);
+    if (isNoIndexPath(normalizedPath)) {
+      headers.set("X-Robots-Tag", "noindex, nofollow");
+      headers.set("Cache-Control", "no-store");
+    } else if (
+      (headers.get("content-type") || "").toLowerCase().includes("text/html") &&
+      assetResponse.status === 200
+    ) {
+      headers.set(
+        "X-Robots-Tag",
+        "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+      );
+    }
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers,
+    });
   },
 };

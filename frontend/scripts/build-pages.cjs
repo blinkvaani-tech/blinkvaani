@@ -54,6 +54,8 @@ const PUBLIC_PAGES = seoConfig.PUBLIC_SEO_PAGES;
 const NONINDEXED_PAGES = seoConfig.NONINDEXED_SEO_PAGES;
 const RESOURCE_ARTICLES = seoConfig.RESOURCE_ARTICLES;
 const FAQ_ITEMS = seoConfig.FAQ_ITEMS;
+const SEMANTIC_SECTIONS = seoConfig.PUBLIC_SEMANTIC_SECTIONS || {};
+const indexNowKey = (process.env.BLINKVAANI_INDEXNOW_KEY || "").trim();
 
 function esc(value) {
   return String(value)
@@ -63,21 +65,31 @@ function esc(value) {
     .replaceAll('"', "&quot;");
 }
 
+function renderSectionList(sections) {
+  return (sections || [])
+    .map((sec) => {
+      const paras = (sec.paragraphs || []).map((p) => `<p>${esc(p)}</p>`).join("");
+      const items = (sec.items || []).length
+        ? `<ul>${sec.items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
+        : "";
+      const links = (sec.links || []).length
+        ? `<p>${sec.links.map((lnk) => `<a href="${esc(lnk.path)}">${esc(lnk.label)}</a>`).join(" · ")}</p>`
+        : "";
+      return `<section><h2>${esc(sec.heading)}</h2>${paras}${items}${links}</section>`;
+    })
+    .join("");
+}
+
 function renderSemanticBody(page) {
   const nav = PUBLIC_PAGES.filter((p) => !p.article && p.path !== "/privacy")
     .map((p) => `<a href="${esc(p.path)}">${esc(p.breadcrumbLabel || p.heading)}</a>`)
     .join(" · ");
 
   let extra = "";
-  if (page.path === "/") {
-    const guideLinks = RESOURCE_ARTICLES.map(
-      (a) => `<li><a href="${esc(a.path)}">${esc(a.title)}</a> — ${esc(a.summary)}</li>`,
-    ).join("");
-    extra =
-      `<section><h2>How BlinkVaani Works</h2><p>Blink deliberately using webcam Eye Aspect Ratio detection to compose ITU Morse text and spoken English, Hindi, or Marathi voice.</p></section>` +
-      `<section><h2>Educational Guides &amp; Machine Learning</h2><ul>${guideLinks}</ul></section>` +
-      `<section><a href="/login">Let's Start</a> · <a href="/guest">Try as Guest</a> · <a href="/faq">FAQ</a></section>`;
-  } else if (page.article) {
+  if (page.article) {
+    const related = (page.article.relatedPaths || []).length
+      ? `<nav aria-label="Related guides"><p>${page.article.relatedPaths.map((lnk) => `<a href="${esc(lnk.path)}">${esc(lnk.label)}</a>`).join(" · ")}</p></nav>`
+      : "";
     extra =
       page.article.sections
         .map(
@@ -85,13 +97,28 @@ function renderSemanticBody(page) {
             `<section><h2>${esc(sec.heading)}</h2>${sec.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</section>`,
         )
         .join("") +
-      `<p>Author: ${esc(page.article.author)} · Updated ${esc(page.article.updatedAt)}</p>`;
+      `<p>Author: ${esc(page.article.author)} · Updated ${esc(page.article.updatedAt)}</p>${related}`;
   } else if (page.path === "/resources") {
-    extra = `<ul>${RESOURCE_ARTICLES.map((a) => `<li><a href="${esc(a.path)}">${esc(a.title)}</a> — ${esc(a.summary)}</li>`).join("")}</ul>`;
-  } else if (page.path === "/faq") {
-    extra = FAQ_ITEMS.map(
-      (item) => `<section><h2>${esc(item.question)}</h2><p>${esc(item.answer)}</p></section>`,
+    const sections = renderSectionList(SEMANTIC_SECTIONS["/resources"]);
+    const articles = RESOURCE_ARTICLES.map(
+      (a) =>
+        `<li><a href="${esc(a.path)}">${esc(a.title)}</a> — ${esc(a.summary)}</li>`,
     ).join("");
+    extra = `${sections}<section><h2>Educational Articles &amp; Guides</h2><ul>${articles}</ul></section>`;
+  } else if (page.path === "/faq") {
+    extra =
+      FAQ_ITEMS.map(
+        (item) => `<section><h2>${esc(item.question)}</h2><p>${esc(item.answer)}</p></section>`,
+      ).join("") +
+      `<nav aria-label="Related resources"><p><a href="/guest">Try Communication Studio as Guest</a> · <a href="/how-it-works">How BlinkVaani Works</a> · <a href="/resources">Browse All Guides</a></p></nav>`;
+  } else {
+    extra = renderSectionList(SEMANTIC_SECTIONS[page.path]);
+    if (page.path === "/") {
+      const guideLinks = RESOURCE_ARTICLES.map(
+        (a) => `<li><a href="${esc(a.path)}">${esc(a.title)}</a> — ${esc(a.summary)}</li>`,
+      ).join("");
+      extra += `<section><h2>Technical Eye-Blink &amp; Machine Learning Guides</h2><ul>${guideLinks}</ul></section>`;
+    }
   }
 
   return (
@@ -100,9 +127,9 @@ function renderSemanticBody(page) {
     `<nav aria-label="Primary">${nav}</nav>` +
     `</div></header>` +
     `<main id="main-content" class="pub-main">` +
-    `<h1>${esc(page.heading)}</h1><p>${esc(page.summary)}</p>${extra}` +
+    `<h1>${esc(page.heading)}</h1><p class="pub-lead">${esc(page.summary)}</p>${extra}` +
     `</main>` +
-    `<footer class="pub-footer"><p>BlinkVaani AI · Your Eyes. Your Voice. · Sharadchandra Pawar College of Engineering and Technology, SPPU (2026–2027) · <a href="/privacy">Privacy &amp; Terms</a></p></footer></div>`
+    `<footer class="pub-footer"><p>BlinkVaani AI · Your Eyes. Your Voice. · Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati (SPPU, 2026–2027) · <a href="/about">About</a> · <a href="/features">Features</a> · <a href="/how-it-works">How It Works</a> · <a href="/research">Research</a> · <a href="/team">Team</a> · <a href="/faq">FAQ</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy &amp; Terms</a></p></footer></div>`
   );
 }
 
@@ -122,6 +149,20 @@ function renderHtml(page) {
   ]
     .filter(Boolean)
     .join("\n");
+  const hreflangLinks = page.indexable
+    ? [
+        `    <link rel="alternate" hreflang="en-IN" href="${esc(canonical)}" />`,
+        `    <link rel="alternate" hreflang="en" href="${esc(canonical)}" />`,
+        `    <link rel="alternate" hreflang="x-default" href="${esc(canonical)}" />`,
+      ].join("\n") + "\n"
+    : "";
+  const articleMeta = page.article
+    ? [
+        `    <meta property="article:published_time" content="${esc(page.article.publishedAt)}" />`,
+        `    <meta property="article:modified_time" content="${esc(page.article.updatedAt)}" />`,
+        `    <meta property="article:section" content="${esc(page.article.kicker)}" />`,
+      ].join("\n") + "\n"
+    : "";
 
   const bodyShell = page.indexable
     ? renderSemanticBody(page)
@@ -135,20 +176,27 @@ function renderHtml(page) {
     <meta name="theme-color" content="#0F172A" />
     <title>${esc(page.title)}</title>
     <meta name="description" content="${esc(page.description)}" />
+    <meta name="author" content="BlinkVaani AI Project Team" />
     <meta name="robots" content="${tags.robots}" />
     <link rel="canonical" href="${esc(canonical)}" />
-${verificationMeta ? verificationMeta + "\n" : ""}    <meta property="og:title" content="${esc(page.title)}" />
+${hreflangLinks}${verificationMeta ? verificationMeta + "\n" : ""}    <meta property="og:title" content="${esc(page.title)}" />
     <meta property="og:description" content="${esc(page.description)}" />
     <meta property="og:type" content="${page.ogType || "website"}" />
     <meta property="og:url" content="${esc(canonical)}" />
     <meta property="og:site_name" content="BlinkVaani AI" />
     <meta property="og:image" content="${esc(tags.image)}" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="${esc(tags.imageAlt)}" />
     <meta property="og:locale" content="${tags.locale}" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:locale:alternate" content="hi_IN" />
+    <meta property="og:locale:alternate" content="mr_IN" />
+${articleMeta}    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${esc(page.title)}" />
     <meta name="twitter:description" content="${esc(page.description)}" />
     <meta name="twitter:image" content="${esc(tags.image)}" />
+    <link rel="alternate" type="application/rss+xml" title="BlinkVaani AI Guides &amp; Updates" href="${esc(siteUrl)}/feed.xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
@@ -157,6 +205,7 @@ ${verificationMeta ? verificationMeta + "\n" : ""}    <meta property="og:title" 
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/workspace.css" />
     <link rel="stylesheet" href="/public.css" />
+    <link rel="modulepreload" href="/app.js" />
 ${ldScripts ? ldScripts + "\n" : ""}  </head>
   <body>
     <div id="root" data-initial-path="${esc(page.path)}">${bodyShell}</div>
@@ -280,7 +329,7 @@ for (const page of [...PUBLIC_PAGES, ...NONINDEXED_PAGES]) {
 }
 fs.writeFileSync(path.join(pubDir, "404.html"), renderNotFoundHtml(), "utf8");
 
-// 4. Write robots.txt, sitemap.xml, and Cloudflare _headers
+// 4. Write robots.txt, image-aware sitemap.xml, feed.xml, llms.txt, optional IndexNow key file, and Cloudflare _headers
 const robotsTxt = [
   "User-agent: *",
   "Allow: /",
@@ -289,15 +338,109 @@ const robotsTxt = [
 ].join("\n") + "\n";
 fs.writeFileSync(path.join(pubDir, "robots.txt"), robotsTxt, "utf8");
 
+function imagesForSitemapPage(page) {
+  const images = [];
+  if (["/", "/about", "/features", "/how-it-works", "/research", "/team"].includes(page.path) || page.article) {
+    images.push({
+      loc: `${siteUrl}/og-image.png`,
+      title: page.title,
+    });
+  }
+  if (page.path === "/team") {
+    for (const memberFile of [
+      ["chavan-bhumika.webp", "Bhumika Vilas Chavan — BlinkVaani AI Computer Engineering"],
+      ["jadhav-trupti.webp", "Trupti Vitthal Jadhav — BlinkVaani AI Computer Engineering"],
+    ]) {
+      if (fs.existsSync(path.join(pubDir, "assets", "team", memberFile[0]))) {
+        images.push({
+          loc: `${siteUrl}/assets/team/${memberFile[0]}`,
+          title: memberFile[1],
+        });
+      }
+    }
+  }
+  return images;
+}
+
 const sitemapXml =
   '<?xml version="1.0" encoding="UTF-8"?>\n' +
-  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-  PUBLIC_PAGES.map(
-    (p) =>
-      `  <url><loc>${esc(seoMod.canonicalUrlFor(p.path, siteUrl))}</loc>${p.lastmod ? `<lastmod>${esc(p.lastmod)}</lastmod>` : ""}<changefreq>${p.changefreq}</changefreq><priority>${p.priority}</priority></url>`,
-  ).join("\n") +
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
+  PUBLIC_PAGES.map((p) => {
+    const imgs = imagesForSitemapPage(p)
+      .map(
+        (img) =>
+          `<image:image><image:loc>${esc(img.loc)}</image:loc><image:title>${esc(img.title)}</image:title></image:image>`,
+      )
+      .join("");
+    return `  <url><loc>${esc(seoMod.canonicalUrlFor(p.path, siteUrl))}</loc>${p.lastmod ? `<lastmod>${esc(p.lastmod)}</lastmod>` : ""}<changefreq>${p.changefreq}</changefreq><priority>${p.priority}</priority>${imgs}</url>`;
+  }).join("\n") +
   "\n</urlset>\n";
 fs.writeFileSync(path.join(pubDir, "sitemap.xml"), sitemapXml, "utf8");
+
+const feedItems = [
+  ...RESOURCE_ARTICLES.map((a) => ({
+    title: a.title,
+    link: seoMod.canonicalUrlFor(a.path, siteUrl),
+    description: a.description,
+    pubDate: new Date(`${a.updatedAt}T00:00:00Z`).toUTCString(),
+  })),
+  ...PUBLIC_PAGES.filter((p) => !p.article && ["/", "/research", "/how-it-works", "/features"].includes(p.path)).map(
+    (p) => ({
+      title: p.title,
+      link: seoMod.canonicalUrlFor(p.path, siteUrl),
+      description: p.description,
+      pubDate: new Date(`${p.lastmod || "2026-12-16"}T00:00:00Z`).toUTCString(),
+    }),
+  ),
+];
+
+const rssFeedXml =
+  '<?xml version="1.0" encoding="UTF-8"?>\n' +
+  '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n' +
+  "  <channel>\n" +
+  "    <title>BlinkVaani AI — Eye-Blink Assistive Communication &amp; ML Research</title>\n" +
+  `    <link>${esc(siteUrl)}/</link>\n` +
+  `    <atom:link href="${esc(siteUrl)}/feed.xml" rel="self" type="application/rss+xml" />\n` +
+  "    <description>Technical articles, Eye Aspect Ratio guides, and updates from the BlinkVaani AI SPPU Computer Engineering project.</description>\n" +
+  "    <language>en-IN</language>\n" +
+  feedItems
+    .map(
+      (item) =>
+        `    <item><title>${esc(item.title)}</title><link>${esc(item.link)}</link><guid isPermaLink="true">${esc(item.link)}</guid><pubDate>${esc(item.pubDate)}</pubDate><description>${esc(item.description)}</description></item>`,
+    )
+    .join("\n") +
+  "\n  </channel>\n</rss>\n";
+fs.writeFileSync(path.join(pubDir, "feed.xml"), rssFeedXml, "utf8");
+
+const llmsTxt = [
+  "# BlinkVaani AI",
+  "",
+  "> Eye-blink to text and speech assistive communication platform built using computer vision (MediaPipe Face Landmarker in browser WebAssembly, OpenCV + 68-landmark Dlib on Windows desktop), ITU Morse decoding, and machine learning (Logistic Regression, SVM, Decision Tree, Random Forest). Academic prototype developed in the Department of Computer Engineering, Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati (Savitribai Phule Pune University, 2026–2027).",
+  "",
+  `- Canonical Website: ${siteUrl}/`,
+  `- Sitemap: ${siteUrl}/sitemap.xml`,
+  `- RSS Feed: ${siteUrl}/feed.xml`,
+  "",
+  "## Core Public Pages",
+  ...PUBLIC_PAGES.filter((p) => !p.article).map(
+    (p) => `- [${p.breadcrumbLabel || p.heading}](${seoMod.canonicalUrlFor(p.path, siteUrl)}): ${p.description}`,
+  ),
+  "",
+  "## Technical Guides",
+  ...RESOURCE_ARTICLES.map(
+    (a) => `- [${a.title}](${seoMod.canonicalUrlFor(a.path, siteUrl)}): ${a.description}`,
+  ),
+  "",
+  "## Access & Scope",
+  `- Interactive Guest Studio (temporary local browser demo, no login required): ${siteUrl}/guest`,
+  "- Privacy & Safety: webcam frames stay locally on the user's device; academic prototype (not a certified medical device).",
+  "",
+].join("\n");
+fs.writeFileSync(path.join(pubDir, "llms.txt"), llmsTxt, "utf8");
+
+if (indexNowKey && /^[A-Za-z0-9-]{8,128}$/.test(indexNowKey)) {
+  fs.writeFileSync(path.join(pubDir, `${indexNowKey}.txt`), `${indexNowKey}\n`, "utf8");
+}
 
 const CSP =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss://127.0.0.1:* wss://localhost:* https://unpkg.com https://cdn.jsdelivr.net https://storage.googleapis.com https://cloudflareinsights.com https://www.google-analytics.com https://blinkvaani.in https://www.blinkvaani.in; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
@@ -320,6 +463,7 @@ const headersFile = `/*
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Content-Security-Policy: ${CSP}
 
+${PUBLIC_PAGES.map((p) => `${p.path}\n  X-Robots-Tag: index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1\n`).join("\n")}
 ${noIndexBlock}/404.html
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
@@ -336,6 +480,33 @@ ${noIndexBlock}/404.html
 
 /assets/*
   Cache-Control: public, max-age=86400
+
+/style.css
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/workspace.css
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/public.css
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/app.js
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/og-image.png
+  Cache-Control: public, max-age=86400
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+
+/robots.txt
+  Cache-Control: public, max-age=3600
+
+/feed.xml
+  Cache-Control: public, max-age=3600
+
+/llms.txt
+  Cache-Control: public, max-age=3600
 `;
 fs.writeFileSync(path.join(pubDir, "_headers"), headersFile, "utf8");
 
@@ -348,6 +519,7 @@ const manifestOut = {
     ...p,
     structured_data_default: seoMod.buildStructuredData(p, seoConfig.CANONICAL_ORIGIN),
   })),
+  semantic_sections: SEMANTIC_SECTIONS,
   articles: RESOURCE_ARTICLES,
   faq_items: FAQ_ITEMS,
 };

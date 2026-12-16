@@ -15,7 +15,7 @@
 
 ### Step B — Submit Sitemap & Request Indexing
 1. Once verified, open **Sitemaps** in Search Console.
-2. Submit **`https://www.blinkvaani.in/sitemap.xml`** *(exact canonical URL; contains the 15 indexable public URLs and excludes `/login`, `/guest`, `/dashboard`, `/caregiver`, `/admin`, `/api/*`)*.
+2. Submit **`https://www.blinkvaani.in/sitemap.xml`** *(exact canonical URL; contains the 15 indexable public URLs with image extensions and excludes `/login`, `/guest`, `/dashboard`, `/caregiver`, `/admin`, `/api/*`)*. You can also verify **`https://www.blinkvaani.in/feed.xml`** (RSS 2.0) and **`https://www.blinkvaani.in/llms.txt`**. Apex `blinkvaani.in`, HTTP requests, `workers.dev`, and trailing slashes automatically return permanent `301` redirects to `https://www.blinkvaani.in`.
 3. Open **URL Inspection**, enter key URLs one at a time, confirm **Live Test** passes, and click **Request Indexing**:
    - `https://www.blinkvaani.in/`
    - `https://www.blinkvaani.in/about`

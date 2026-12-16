@@ -36,4 +36,6 @@ frontend/public/admin/
 frontend/public/404.html
 frontend/public/robots.txt
 frontend/public/sitemap.xml
+frontend/public/feed.xml
+frontend/public/llms.txt
 frontend/public/_headers
