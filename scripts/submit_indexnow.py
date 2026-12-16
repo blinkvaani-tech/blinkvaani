@@ -9,7 +9,7 @@ from urllib import request
 
 ROOT = Path(__file__).resolve().parents[1]
 SITEMAP = ROOT / "frontend" / "public" / "sitemap.xml"
-CANONICAL_HOST = "www.blinkvaani.in"
+CANONICAL_HOST = "blinkvaani.in"
 
 
 def collect_public_urls(sitemap_path: Path = SITEMAP) -> list[str]:

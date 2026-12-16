@@ -26,8 +26,8 @@ class PublicWebAndHostingTests(unittest.TestCase):
             patch.dict(
                 os.environ,
                 {
-                    "BLINKVAANI_SITE_URL": "https://www.blinkvaani.in",
-                    "BLINKVAANI_HOST": "www.blinkvaani.in,blinkvaani.in",
+                    "BLINKVAANI_SITE_URL": "https://blinkvaani.in",
+                    "BLINKVAANI_HOST": "blinkvaani.in,www.blinkvaani.in",
                 },
             )
         )
@@ -76,10 +76,10 @@ class PublicWebAndHostingTests(unittest.TestCase):
             body = resp.text
             self.assertIn(f"<title>{html.escape(expected_title)}</title>", body)
             self.assertIn('<meta name="robots" content="index, follow" />', body)
-            self.assertIn(f'<link rel="canonical" href="https://www.blinkvaani.in{path}" />', body)
+            self.assertIn(f'<link rel="canonical" href="https://blinkvaani.in{path}" />', body)
             self.assertIn('<meta name="description"', body)
             self.assertIn('<meta property="og:title"', body)
-            self.assertIn('<meta property="og:image" content="https://www.blinkvaani.in/og-image.png"', body)
+            self.assertIn('<meta property="og:image" content="https://blinkvaani.in/og-image.png"', body)
             self.assertIn("<h1>", body)
             seen_titles.add(expected_title)
         self.assertEqual(len(seen_titles), 15)
@@ -123,19 +123,19 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertIn("Allow: /", robots.text)
         self.assertIn("Disallow: /api/", robots.text)
         self.assertNotIn("Disallow: /login", robots.text)
-        self.assertIn("Sitemap: https://www.blinkvaani.in/sitemap.xml", robots.text)
+        self.assertIn("Sitemap: https://blinkvaani.in/sitemap.xml", robots.text)
 
         sitemap = self.client.get("/sitemap.xml")
         self.assertEqual(sitemap.status_code, 200)
-        self.assertIn("<image:loc>https://www.blinkvaani.in/og-image.png</image:loc>", sitemap.text)
+        self.assertIn("<image:loc>https://blinkvaani.in/og-image.png</image:loc>", sitemap.text)
         root = ET.fromstring(sitemap.text)
         ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text for el in root.findall("s:url/s:loc", ns)]
         self.assertEqual(len(locs), 15)
-        self.assertIn("https://www.blinkvaani.in/", locs)
-        self.assertIn("https://www.blinkvaani.in/research", locs)
-        self.assertIn("https://www.blinkvaani.in/resources", locs)
-        self.assertIn("https://www.blinkvaani.in/faq", locs)
+        self.assertIn("https://blinkvaani.in/", locs)
+        self.assertIn("https://blinkvaani.in/research", locs)
+        self.assertIn("https://blinkvaani.in/resources", locs)
+        self.assertIn("https://blinkvaani.in/faq", locs)
         for excluded in ("/login", "/register", "/guest", "/dashboard", "/caregiver", "/admin", "/api"):
             self.assertFalse(any(excluded in u for u in locs), excluded)
 
@@ -150,7 +150,7 @@ class PublicWebAndHostingTests(unittest.TestCase):
     def test_configured_domain_host_and_origin_enforcement(self):
         ok = self.client.get("/api/info", headers={"Host": "blinkvaani.in"})
         self.assertEqual(ok.status_code, 200)
-        self.assertEqual(ok.json()["site_url"], "https://www.blinkvaani.in")
+        self.assertEqual(ok.json()["site_url"], "https://blinkvaani.in")
 
         www_ok = self.client.get("/api/info", headers={"Host": "www.blinkvaani.in"})
         self.assertEqual(www_ok.status_code, 200)

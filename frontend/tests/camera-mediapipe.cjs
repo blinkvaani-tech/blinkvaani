@@ -173,10 +173,10 @@ async function main() {
     const hostedBefore = missingLocal.length;
     await verifyCameraRun({
       label: "hosted-remote",
-      url: `http://www.blinkvaani.in:${port}/guest`,
+      url: `http://blinkvaani.in:${port}/guest`,
       extraArgs: [
-        "--host-resolver-rules=MAP www.blinkvaani.in 127.0.0.1",
-        `--unsafely-treat-insecure-origin-as-secure=http://www.blinkvaani.in:${port}`,
+        "--host-resolver-rules=MAP blinkvaani.in 127.0.0.1",
+        `--unsafely-treat-insecure-origin-as-secure=http://blinkvaani.in:${port}`,
       ],
       expectHosted: true,
     });

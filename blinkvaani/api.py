@@ -756,11 +756,20 @@ def export_personal_data(req: Request):
 
 
 @app.get("/api/info")
-def info():
+def info(req: Request):
     with db() as con:
+        token = req.cookies.get("blink_session", "")
+        signed_in = bool(
+            token
+            and con.execute(
+                "SELECT 1 FROM accounts a JOIN sessions s ON s.owner=a.id WHERE s.token=? AND s.expires>? AND a.active=1",
+                (digest(token), time.time()),
+            ).fetchone()
+        )
         return {
             "morse": CODES,
             **admin_system.public_options(con),
+            "signed_in": signed_in,
             "site_url": public_web.site_url(),
             "team_assets": public_web.asset_availability(),
             "analytics": {

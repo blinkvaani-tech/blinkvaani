@@ -7,9 +7,9 @@ type Env = {
   BLINKVAANI_CANONICAL_HOST?: string;
 };
 
-const CANONICAL_HOST = "www.blinkvaani.in";
+const CANONICAL_HOST = "blinkvaani.in";
 const REDIRECTED_HOSTS = new Set([
-  "blinkvaani.in",
+  "www.blinkvaani.in",
   "blinkvaani.pages.dev",
   "blinkvaani.blinkvaani-tech.workers.dev",
 ]);
@@ -44,7 +44,7 @@ function isNoIndexPath(pathname: string): boolean {
 /**
  * Cloudflare Worker entrypoint for Workers Builds (`npx wrangler deploy`).
  * - Proxies `/api/*` via the Pages Function implementation.
- * - Normalizes apex `blinkvaani.in`, HTTP, preview/default hosts, and trailing slashes with 301 redirects to `https://www.blinkvaani.in`.
+ * - Normalizes `www.blinkvaani.in`, HTTP, preview/default hosts, and trailing slashes with 301 redirects to `https://blinkvaani.in`.
  * - Enforces `X-Robots-Tag` directives for indexable vs private/workspace routes and returns HTTP 404 HTML for unknown paths.
  */
 export default {

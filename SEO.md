@@ -1,6 +1,6 @@
 # BlinkVaani AI — Production SEO Architecture
 
-**Official Canonical Origin:** `https://www.blinkvaani.in`  
+**Official Canonical Origin:** `https://blinkvaani.in`  
 **Brand Name:** BlinkVaani AI — *Your Eyes. Your Voice.*  
 **Academic Project:** Decoding of Morse Code from Eye Blinks Using Machine Learning (Department of Computer Engineering, Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati — Savitribai Phule Pune University, 2026–2027)
 
@@ -45,8 +45,8 @@ All SEO metadata, route definitions, breadcrumbs, FAQ items, educational article
 
 ## 3. Canonical Normalization, Sitemap, Robots & Social Assets
 
-- **Canonical Host (`https://www.blinkvaani.in`):** [frontend/worker/index.ts](frontend/worker/index.ts) issues `301` redirects on `GET`/`HEAD` requests from apex `blinkvaani.in`, insecure `http://`, and `blinkvaani.pages.dev` to `https://www.blinkvaani.in` while preserving paths and query parameters. Domain-level Cloudflare Redirect Rules are also documented in [DEPLOYMENT.md](DEPLOYMENT.md).
-- **Sitemap (`https://www.blinkvaani.in/sitemap.xml`):** Auto-generated from `PUBLIC_SEO_PAGES` with 15 canonical URLs and explicit `lastmod` dates; private, auth, guest, and API routes are excluded.
-- **Robots (`https://www.blinkvaani.in/robots.txt`):** Uses `Allow: /`, `Disallow: /api/`, and `Sitemap: https://www.blinkvaani.in/sitemap.xml` so crawlers can inspect HTML `<meta name="robots" content="noindex, nofollow" />` and `X-Robots-Tag` directives directly on auth/guest/dashboard routes.
+- **Canonical Host (`https://blinkvaani.in`):** [frontend/worker/index.ts](frontend/worker/index.ts) issues `301` redirects on `GET`/`HEAD` requests from `www.blinkvaani.in`, insecure `http://`, and `blinkvaani.pages.dev` to `https://blinkvaani.in` while preserving paths and query parameters. Domain-level Cloudflare Redirect Rules are also documented in [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Sitemap (`https://blinkvaani.in/sitemap.xml`):** Auto-generated from `PUBLIC_SEO_PAGES` with 15 canonical URLs and explicit `lastmod` dates; private, auth, guest, and API routes are excluded.
+- **Robots (`https://blinkvaani.in/robots.txt`):** Uses `Allow: /`, `Disallow: /api/`, and `Sitemap: https://blinkvaani.in/sitemap.xml` so crawlers can inspect HTML `<meta name="robots" content="noindex, nofollow" />` and `X-Robots-Tag` directives directly on auth/guest/dashboard routes.
 - **Social Card & Favicons:** Served from `frontend/public/` (`og-image.png` at 1200×630 px, `favicon.ico`, `favicon.svg`, `favicon-48x48.png`, `apple-touch-icon.png`, `android-chrome-192x192.png`, `android-chrome-512x512.png`, and `site.webmanifest`).
 - **Camera Permissions Compatibility:** Both Cloudflare `_headers` and FastAPI HTTP responses preserve `Permissions-Policy: camera=(self), microphone=(), geolocation=()` alongside CSP permitting local MediaPipe WASM execution.

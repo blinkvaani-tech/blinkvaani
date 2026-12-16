@@ -1,0 +1,1 @@
+import{a as s}from"./chunk-YS5AOTB6.js";import{b as o}from"./chunk-Y6SLVHK3.js";var n=o(s()),c=n.default.createContext("en-US"),e=null;function g(t){e=t}function a(t,r){if(r!=="hi-IN"&&r!=="mr-IN")return t;let i=r==="hi-IN"?0:1;return e?.[t]?.[i]||t}export{c as a,g as b,a as c};

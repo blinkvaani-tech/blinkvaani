@@ -15,12 +15,12 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from . import storage
 
 router = APIRouter(tags=["Public website & SEO"])
-DEFAULT_SITE_URL = "https://www.blinkvaani.in"
+DEFAULT_SITE_URL = "https://blinkvaani.in"
 MANIFEST_PATH = storage.ROOT / "blinkvaani" / "seo_routes.json"
 SOCIAL_IMAGE_PATH = "/og-image.png"
 SOCIAL_IMAGE_ALT = (
     "BlinkVaani AI – Your Eyes. Your Voice. "
-    "AI-Powered Assistive Communication on www.blinkvaani.in"
+    "AI-Powered Assistive Communication on blinkvaani.in"
 )
 
 
@@ -204,13 +204,25 @@ def _render_semantic_body(page: PageMeta) -> str:
             )
             extra += f"<section><h2>Technical Eye-Blink &amp; Machine Learning Guides</h2><ul>{guide_links}</ul></section>"
 
+    hero_html = (
+        '<section class="pub-hero"><div>'
+        '<span class="pub-kicker">BlinkVaani AI · Your Eyes. Your Voice.</span>'
+        f"<h1>{esc(page.heading)}</h1>"
+        f'<p class="pub-hero-sub">{esc(page.summary)}</p>'
+        '<div class="pub-cta-row">'
+        '<a href="/login" class="pub-btn-primary">Let\'s Start →</a>'
+        '<a href="/guest" class="pub-btn-secondary">Try as Guest</a>'
+        "</div></div></section>"
+        if page.path == "/"
+        else f'<h1>{esc(page.heading)}</h1><p class="pub-lead">{esc(page.summary)}</p>'
+    )
     return (
         '<div class="site"><header class="pub-header"><div class="pub-nav-inner">'
         '<a href="/" class="pub-logo"><span>BlinkVaani</span> <em>AI</em></a>'
         f'<nav aria-label="Primary">{nav_links}</nav>'
         "</div></header>"
         '<main id="main-content" class="pub-main">'
-        f'<h1>{esc(page.heading)}</h1><p class="pub-lead">{esc(page.summary)}</p>{extra}'
+        f"{hero_html}{extra}"
         "</main>"
         '<footer class="pub-footer"><p>BlinkVaani AI · Your Eyes. Your Voice. · '
         'Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati (SPPU, 2026–2027) · '
@@ -256,6 +268,28 @@ def render_page_html(page: PageMeta) -> str:
             f'    <meta property="article:section" content="{esc(page.article["kicker"])}" />\n'
         )
 
+    app_script = _MANIFEST.get("app_script") or "/app.js"
+    preload_scripts = _MANIFEST.get("preload_scripts") or [app_script]
+    preload_tags = "".join(
+        f'    <link rel="modulepreload" href="{esc(href)}" />\n'
+        for href in preload_scripts
+    )
+    ws_css = _MANIFEST.get("workspace_css")
+    inline_public_css = _MANIFEST.get("inline_public_css")
+    is_workspace = page.path in {"/guest", "/dashboard", "/caregiver", "/admin"}
+    if is_workspace and ws_css:
+        style_block = f'    <link rel="stylesheet" href="{esc(ws_css)}" />\n'
+    elif inline_public_css:
+        style_block = f"    <style>{inline_public_css}</style>\n"
+        if ws_css:
+            style_block += f'    <meta name="blinkvaani-workspace-css" content="{esc(ws_css)}" />\n'
+    else:
+        style_block = (
+            '    <link rel="stylesheet" href="/style.css" />\n'
+            '    <link rel="stylesheet" href="/workspace.css" />\n'
+            '    <link rel="stylesheet" href="/public.css" />\n'
+        )
+
     body_shell = (
         _render_semantic_body(page)
         if page.indexable
@@ -299,15 +333,13 @@ def render_page_html(page: PageMeta) -> str:
         '\n    <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />\n'
         '    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />\n'
         '    <link rel="manifest" href="/site.webmanifest" />\n'
-        '    <link rel="stylesheet" href="/style.css" />\n'
-        '    <link rel="stylesheet" href="/workspace.css" />\n'
-        '    <link rel="stylesheet" href="/public.css" />\n'
-        '    <link rel="modulepreload" href="/app.js" />\n'
+        f"{style_block}"
+        f"{preload_tags}"
         f"{ld_blocks}"
         "  </head>\n"
         "  <body>\n"
         f'    <div id="root" data-initial-path="{esc(page.path)}">{body_shell}</div>\n'
-        '    <script type="module" src="/app.js"></script>\n'
+        f'    <script type="module" src="{esc(app_script)}"></script>\n'
         "  </body>\n"
         "</html>\n"
     )

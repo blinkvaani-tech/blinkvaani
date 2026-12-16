@@ -48,10 +48,6 @@
       "/caregiver/",
       "/admin",
       "/admin/",
-      "/sitemap.xml",
-      "/robots.txt",
-      "/feed.xml",
-      "/llms.txt",
       "/api/*"
     ]
   }

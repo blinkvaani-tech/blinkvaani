@@ -6,6 +6,7 @@
  * 3. Copies approved team/college image assets if placed in ../assets.
  * 4. Prerenders crawlable semantic HTML pages, 404.html, robots.txt, sitemap.xml, and _headers.
  */
+const crypto = require("node:crypto");
 const esbuild = require("esbuild");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -15,7 +16,7 @@ const frontendRoot = path.resolve(__dirname, "..");
 const repoRoot = path.resolve(frontendRoot, "..");
 const pubDir = path.join(frontendRoot, "public");
 const siteUrl = (
-  process.env.BLINKVAANI_SITE_URL || "https://www.blinkvaani.in"
+  process.env.BLINKVAANI_SITE_URL || "https://blinkvaani.in"
 )
   .trim()
   .replace(/\/+$/, "");
@@ -47,14 +48,46 @@ esbuild.buildSync({
   outfile: tmpConfigBundle,
 });
 const seoConfig = require(tmpConfigBundle);
+const tmpSemanticBundle = path.join(
+  os.tmpdir(),
+  `blinkvaani-seo-sem-${process.pid}.cjs`,
+);
+esbuild.buildSync({
+  entryPoints: [path.join(frontendRoot, "src", "seo-semantic.ts")],
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  outfile: tmpSemanticBundle,
+});
+const seoSemantic = require(tmpSemanticBundle);
+
+const tmpArticlesBundle = path.join(
+  os.tmpdir(),
+  `blinkvaani-seo-art-${process.pid}.cjs`,
+);
+esbuild.buildSync({
+  entryPoints: [path.join(frontendRoot, "src", "seo-articles.ts")],
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  outfile: tmpArticlesBundle,
+});
+const seoArticles = require(tmpArticlesBundle);
+
 fs.rmSync(tmpSeoBundle, { force: true });
 fs.rmSync(tmpConfigBundle, { force: true });
+fs.rmSync(tmpSemanticBundle, { force: true });
+fs.rmSync(tmpArticlesBundle, { force: true });
 
-const PUBLIC_PAGES = seoConfig.PUBLIC_SEO_PAGES;
+const RESOURCE_ARTICLES = seoArticles.FULL_RESOURCE_ARTICLES;
+const PUBLIC_PAGES = seoConfig.PUBLIC_SEO_PAGES.map((p) => {
+  if (!p.article) return p;
+  const full = RESOURCE_ARTICLES.find((a) => a.slug === p.article.slug);
+  return full ? { ...p, article: full } : p;
+});
 const NONINDEXED_PAGES = seoConfig.NONINDEXED_SEO_PAGES;
-const RESOURCE_ARTICLES = seoConfig.RESOURCE_ARTICLES;
 const FAQ_ITEMS = seoConfig.FAQ_ITEMS;
-const SEMANTIC_SECTIONS = seoConfig.PUBLIC_SEMANTIC_SECTIONS || {};
+const SEMANTIC_SECTIONS = seoSemantic.PUBLIC_SEMANTIC_SECTIONS || {};
 const indexNowKey = (process.env.BLINKVAANI_INDEXNOW_KEY || "").trim();
 
 function esc(value) {
@@ -121,17 +154,98 @@ function renderSemanticBody(page) {
     }
   }
 
+  const heroHtml =
+    page.path === "/"
+      ? `<section class="pub-hero"><div><span class="pub-kicker">BlinkVaani AI · Your Eyes. Your Voice.</span><h1>${esc(page.heading)}</h1><p class="pub-hero-sub">${esc(page.summary)}</p><div class="pub-cta-row"><a href="/login" class="pub-btn-primary">Let's Start →</a><a href="/guest" class="pub-btn-secondary">Try as Guest</a></div></div></section>`
+      : `<h1>${esc(page.heading)}</h1><p class="pub-lead">${esc(page.summary)}</p>`;
+
   return (
     `<div class="site"><header class="pub-header"><div class="pub-nav-inner">` +
     `<a href="/" class="pub-logo"><span>BlinkVaani</span> <em>AI</em></a>` +
     `<nav aria-label="Primary">${nav}</nav>` +
     `</div></header>` +
     `<main id="main-content" class="pub-main">` +
-    `<h1>${esc(page.heading)}</h1><p class="pub-lead">${esc(page.summary)}</p>${extra}` +
+    `${heroHtml}${extra}` +
     `</main>` +
     `<footer class="pub-footer"><p>BlinkVaani AI · Your Eyes. Your Voice. · Sharadchandra Pawar College of Engineering and Technology, Someshwarnagar, Baramati (SPPU, 2026–2027) · <a href="/about">About</a> · <a href="/features">Features</a> · <a href="/how-it-works">How It Works</a> · <a href="/research">Research</a> · <a href="/team">Team</a> · <a href="/faq">FAQ</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy &amp; Terms</a></p></footer></div>`
   );
 }
+
+const WORKSPACE_PATHS = new Set(["/guest", "/dashboard", "/caregiver", "/admin"]);
+const chunksDir = path.join(pubDir, "chunks");
+const appChunkFile = fs
+  .readdirSync(chunksDir)
+  .find((name) => /^app-[A-Z0-9]+\.js$/i.test(name));
+if (!appChunkFile) {
+  throw new Error(
+    "Missing hashed esbuild entry chunks/app-*.js inside frontend/public/chunks",
+  );
+}
+const subpagesChunkFile = fs
+  .readdirSync(chunksDir)
+  .find((name) => /^public-subpages-[A-Z0-9]+\.js$/i.test(name));
+const authChunkFile = fs
+  .readdirSync(chunksDir)
+  .find((name) => /^auth-pages-[A-Z0-9]+\.js$/i.test(name));
+const AUTH_PATHS = new Set([
+  "/login",
+  "/register",
+  "/verify-email",
+  "/forgot-password",
+  "/reset-password",
+]);
+const appEntryHref = `/chunks/${appChunkFile}`;
+const appEntryCode = fs.readFileSync(path.join(chunksDir, appChunkFile), "utf8");
+const staticChunkHrefs = Array.from(
+  new Set(
+    [...appEntryCode.matchAll(/from\s*["']\.\/([^"']+\.js)["']/g)].map(
+      (m) => `/chunks/${m[1]}`,
+    ),
+  ),
+);
+const preloadHrefs = [appEntryHref, ...staticChunkHrefs];
+const modulePreloadTagsFor = (routePath) => {
+  const extra = [];
+  if (
+    subpagesChunkFile &&
+    routePath !== "/" &&
+    !WORKSPACE_PATHS.has(routePath) &&
+    !AUTH_PATHS.has(routePath)
+  ) {
+    extra.push(`/chunks/${subpagesChunkFile}`);
+  } else if (authChunkFile && AUTH_PATHS.has(routePath)) {
+    extra.push(`/chunks/${authChunkFile}`);
+  }
+  return [...preloadHrefs, ...extra]
+    .map((href) => `    <link rel="modulepreload" href="${href}" />`)
+    .join("\n");
+};
+fs.writeFileSync(path.join(pubDir, "app.js"), `import ".${appEntryHref}";\n`, "utf8");
+
+const publicCssRaw = fs.readFileSync(path.join(pubDir, "public.css"), "utf8");
+const styleCssRaw = fs.readFileSync(path.join(pubDir, "style.css"), "utf8");
+const workspaceCssRaw = fs.readFileSync(path.join(pubDir, "workspace.css"), "utf8");
+const minPublicCss = esbuild
+  .transformSync(publicCssRaw, { loader: "css", minify: true })
+  .code.trim()
+  .replaceAll("</style>", "<\\/style>");
+const minWorkspaceCss = esbuild
+  .transformSync(`${styleCssRaw}\n${workspaceCssRaw}\n${publicCssRaw}`, {
+    loader: "css",
+    minify: true,
+  })
+  .code.trim();
+const wsCssHash = crypto
+  .createHash("sha256")
+  .update(minWorkspaceCss)
+  .digest("hex")
+  .slice(0, 8);
+const wsCssHref = `/chunks/workspace-${wsCssHash}.css`;
+fs.writeFileSync(
+  path.join(chunksDir, `workspace-${wsCssHash}.css`),
+  minWorkspaceCss,
+  "utf8",
+);
 
 function renderHtml(page) {
   const canonical = seoMod.canonicalUrlFor(page.path, siteUrl);
@@ -202,14 +316,16 @@ ${articleMeta}    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="stylesheet" href="/style.css" />
-    <link rel="stylesheet" href="/workspace.css" />
-    <link rel="stylesheet" href="/public.css" />
-    <link rel="modulepreload" href="/app.js" />
+${
+  WORKSPACE_PATHS.has(page.path)
+    ? `    <link rel="stylesheet" href="${wsCssHref}" />`
+    : `    <style>${minPublicCss}</style>\n    <meta name="blinkvaani-workspace-css" content="${wsCssHref}" />`
+}
+${modulePreloadTagsFor(page.path)}
 ${ldScripts ? ldScripts + "\n" : ""}  </head>
   <body>
     <div id="root" data-initial-path="${esc(page.path)}">${bodyShell}</div>
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="${appEntryHref}"></script>
   </body>
 </html>
 `;
@@ -231,9 +347,8 @@ function renderNotFoundHtml() {
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="stylesheet" href="/style.css" />
-    <link rel="stylesheet" href="/workspace.css" />
-    <link rel="stylesheet" href="/public.css" />
+    <style>${minPublicCss}</style>
+    <meta name="blinkvaani-workspace-css" content="${wsCssHref}" />
   </head>
   <body>
     <div class="site">
@@ -515,6 +630,10 @@ const manifestOut = {
   canonical_origin: seoConfig.CANONICAL_ORIGIN,
   social_image_path: seoConfig.SOCIAL_IMAGE_PATH,
   social_image_alt: seoConfig.SOCIAL_IMAGE_ALT,
+  app_script: appEntryHref,
+  preload_scripts: preloadHrefs,
+  workspace_css: wsCssHref,
+  inline_public_css: minPublicCss,
   pages: [...PUBLIC_PAGES, ...NONINDEXED_PAGES].map((p) => ({
     ...p,
     structured_data_default: seoMod.buildStructuredData(p, seoConfig.CANONICAL_ORIGIN),

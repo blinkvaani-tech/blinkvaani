@@ -121,7 +121,7 @@ async function main() {
     <div class="tag">AI-Powered Assistive Communication</div>
     <h1>Your Eyes. <span class="accent">Your Voice.</span></h1>
     <p>Convert intentional eye blinks into text, Morse code, and spoken speech using computer vision and machine learning.</p>
-    <div class="url">www.blinkvaani.in</div>
+    <div class="url">blinkvaani.in</div>
   </div>
   <div class="card">
     <div class="card-title">MORSE → TEXT → SPEECH</div>

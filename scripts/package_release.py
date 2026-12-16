@@ -28,7 +28,7 @@ def files():
         "frontend/worker": {".ts"},
         "frontend/scripts": {".cjs"},
         "frontend/tests": {".cjs"},
-        "frontend/public/chunks": {".js"},
+        "frontend/public/chunks": {".js", ".css", ".webp"},
         "assets": {".webp", ".png", ".jpg", ".svg", ".md", ".gitkeep"},
         "notebooks": {".ipynb"},
         ".github/workflows": {".yml"},

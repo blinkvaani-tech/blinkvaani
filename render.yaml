@@ -11,9 +11,9 @@ services:
       - key: PYTHON_VERSION
         value: "3.13.3"
       - key: BLINKVAANI_SITE_URL
-        value: "https://www.blinkvaani.in"
+        value: "https://blinkvaani.in"
       - key: BLINKVAANI_HOST
-        value: "www.blinkvaani.in,blinkvaani.in"
+        value: "blinkvaani.in,www.blinkvaani.in"
       - key: BLINKVAANI_POSTGRES_URL
         sync: false
       - key: BLINKVAANI_RESEND_API_KEY

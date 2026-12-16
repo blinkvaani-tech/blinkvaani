@@ -355,13 +355,15 @@ export function buildStructuredData(
   }
 
   if (meta.article) {
-    const wordCount = [
-      meta.article.summary,
-      ...meta.article.sections.flatMap((s) => [s.heading, ...s.paragraphs]),
-    ]
-      .join(" ")
-      .trim()
-      .split(/\s+/).length;
+    const wordCount = meta.article.sections?.length
+      ? [
+          meta.article.summary,
+          ...meta.article.sections.flatMap((s) => [s.heading, ...s.paragraphs]),
+        ]
+          .join(" ")
+          .trim()
+          .split(/\s+/).length
+      : meta.article.wordCount;
     graph.push({
       "@context": "https://schema.org",
       "@type": "Article",

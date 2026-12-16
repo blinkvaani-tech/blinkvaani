@@ -45,8 +45,8 @@ export const ACADEMIC_INFO = {
   college: "Sharadchandra Pawar College of Engineering and Technology",
   collegeLocation: "Someshwarnagar, Baramati",
   collegeLogo: "/assets/college-logo.webp",
-  domain: "https://www.blinkvaani.in",
-  apexDomain: "https://blinkvaani.in",
+  domain: "https://blinkvaani.in",
+  wwwDomain: "https://www.blinkvaani.in",
   repositoryUrl: "https://github.com/blinkvaani-tech/blinkvaani",
 };
 

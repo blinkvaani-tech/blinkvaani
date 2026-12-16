@@ -29,8 +29,8 @@ const server = spawn(
     env: {
       ...process.env,
       BLINKVAANI_DATA: temp,
-      BLINKVAANI_SITE_URL: "https://www.blinkvaani.in",
-      BLINKVAANI_HOST: "www.blinkvaani.in,blinkvaani.in,127.0.0.1,localhost",
+      BLINKVAANI_SITE_URL: "https://blinkvaani.in",
+      BLINKVAANI_HOST: "blinkvaani.in,www.blinkvaani.in,127.0.0.1,localhost",
       PYTHONIOENCODING: "utf-8",
     },
     windowsHide: true,
@@ -86,8 +86,8 @@ async function main() {
     );
     assert.equal(robots, "index, follow", page.path);
     assert.ok(
-      canonical.startsWith("https://www.blinkvaani.in"),
-      `Canonical must use https://www.blinkvaani.in on ${page.path}, got ${canonical}`,
+      canonical.startsWith("https://blinkvaani.in"),
+      `Canonical must use https://blinkvaani.in on ${page.path}, got ${canonical}`,
     );
 
     assert.ok(!seenTitles.has(title), `Duplicate title: ${title}`);
@@ -113,7 +113,7 @@ async function main() {
     assert.ok(html.includes('property="og:title"'), `${page.path} og:title`);
     assert.ok(html.includes('property="og:description"'), `${page.path} og:description`);
     assert.ok(
-      html.includes('property="og:image" content="https://www.blinkvaani.in/og-image.png"'),
+      html.includes('property="og:image" content="https://blinkvaani.in/og-image.png"'),
       `${page.path} og:image`,
     );
     assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), `${page.path} twitter card`);
@@ -170,13 +170,13 @@ async function main() {
   const locs = [...sitemapBody.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   assert.equal(locs.length, indexablePages.length);
   for (const page of indexablePages) {
-    const expected = "https://www.blinkvaani.in" + (page.path === "/" ? "/" : page.path);
+    const expected = "https://blinkvaani.in" + (page.path === "/" ? "/" : page.path);
     assert.ok(locs.includes(expected), `Missing from sitemap: ${expected}`);
   }
   for (const blocked of ["/login", "/register", "/guest", "/dashboard", "/caregiver", "/admin", "/api"]) {
     assert.ok(!locs.some((u) => u.includes(blocked)), `Private route in sitemap: ${blocked}`);
   }
-  assert.ok(sitemapBody.includes("<image:loc>https://www.blinkvaani.in/og-image.png</image:loc>"), "Missing OG image in sitemap.xml");
+  assert.ok(sitemapBody.includes("<image:loc>https://blinkvaani.in/og-image.png</image:loc>"), "Missing OG image in sitemap.xml");
 
   // RSS feed and llms.txt checks
   const feedRes = await fetch(base + "/feed.xml");
@@ -187,7 +187,7 @@ async function main() {
   const llmsRes = await fetch(base + "/llms.txt");
   assert.equal(llmsRes.status, 200);
   const llmsBody = await llmsRes.text();
-  assert.ok(llmsBody.includes("BlinkVaani AI") && llmsBody.includes("https://www.blinkvaani.in/research"), "Invalid llms.txt");
+  assert.ok(llmsBody.includes("BlinkVaani AI") && llmsBody.includes("https://blinkvaani.in/research"), "Invalid llms.txt");
 
   // Verify Cloudflare Worker edge 301 canonicalization, trailing-slash redirect, and X-Robots-Tag enforcement
   const esbuild = require(path.join(root, "frontend", "node_modules", "esbuild"));
@@ -215,27 +215,27 @@ async function main() {
         },
       },
     };
-    const rApex = await workerMod.fetch(new Request("https://blinkvaani.in/team"), mockEnv);
-    assert.equal(rApex.status, 301);
-    assert.equal(rApex.headers.get("location"), "https://www.blinkvaani.in/team");
+    const rWww = await workerMod.fetch(new Request("https://www.blinkvaani.in/team"), mockEnv);
+    assert.equal(rWww.status, 301);
+    assert.equal(rWww.headers.get("location"), "https://blinkvaani.in/team");
 
-    const rHttpSlash = await workerMod.fetch(new Request("http://blinkvaani.in/about/"), mockEnv);
+    const rHttpSlash = await workerMod.fetch(new Request("http://www.blinkvaani.in/about/"), mockEnv);
     assert.equal(rHttpSlash.status, 301);
-    assert.equal(rHttpSlash.headers.get("location"), "https://www.blinkvaani.in/about");
+    assert.equal(rHttpSlash.headers.get("location"), "https://blinkvaani.in/about");
 
     const rWorkers = await workerMod.fetch(new Request("https://blinkvaani.blinkvaani-tech.workers.dev/features"), mockEnv);
     assert.equal(rWorkers.status, 301);
-    assert.equal(rWorkers.headers.get("location"), "https://www.blinkvaani.in/features");
+    assert.equal(rWorkers.headers.get("location"), "https://blinkvaani.in/features");
 
-    const rCanonSlash = await workerMod.fetch(new Request("https://www.blinkvaani.in/research/"), mockEnv);
+    const rCanonSlash = await workerMod.fetch(new Request("https://blinkvaani.in/research/"), mockEnv);
     assert.equal(rCanonSlash.status, 301);
-    assert.equal(rCanonSlash.headers.get("location"), "https://www.blinkvaani.in/research");
+    assert.equal(rCanonSlash.headers.get("location"), "https://blinkvaani.in/research");
 
-    const rLogin = await workerMod.fetch(new Request("https://www.blinkvaani.in/login"), mockEnv);
+    const rLogin = await workerMod.fetch(new Request("https://blinkvaani.in/login"), mockEnv);
     assert.equal(rLogin.status, 200);
     assert.equal(rLogin.headers.get("x-robots-tag"), "noindex, nofollow");
 
-    const rPublic = await workerMod.fetch(new Request("https://www.blinkvaani.in/team"), mockEnv);
+    const rPublic = await workerMod.fetch(new Request("https://blinkvaani.in/team"), mockEnv);
     assert.equal(rPublic.status, 200);
     assert.match(rPublic.headers.get("x-robots-tag") || "", /index, follow.*max-image-preview:large/);
   } finally {
@@ -248,7 +248,7 @@ async function main() {
   const robotsBody = await robotsRes.text();
   assert.ok(robotsBody.includes("Allow: /"));
   assert.ok(robotsBody.includes("Disallow: /api/"));
-  assert.ok(robotsBody.includes("Sitemap: https://www.blinkvaani.in/sitemap.xml"));
+  assert.ok(robotsBody.includes("Sitemap: https://blinkvaani.in/sitemap.xml"));
 
   // Verify OG image & favicons load cleanly
   for (const asset of [

@@ -2,7 +2,7 @@
   "name": "blinkvaani-ui",
   "private": true,
   "scripts": {
-    "build": "node scripts/clean-chunks.cjs && esbuild src/app.tsx --bundle --minify --splitting --format=esm --outdir=public --chunk-names=chunks/[name]-[hash] && node scripts/build-pages.cjs",
+    "build": "node scripts/prepare-assets.cjs && esbuild src/app.tsx --bundle --minify --splitting --format=esm --target=es2022 --outdir=public --entry-names=chunks/[name]-[hash] --chunk-names=chunks/[name]-[hash] && node scripts/build-pages.cjs",
     "check": "tsc --noEmit",
     "test:seo": "node tests/seo-audit.cjs"
   },
