@@ -132,6 +132,9 @@ class Camera:
             "eye": ratio,
             "closed": ratio is not None
             and (ratio < self.eye.c.closed or self.eye.start is not None),
+            "hold_seconds": round(max(0.0, now - self.eye.start), 3)
+            if self.eye.start is not None
+            else 0.0,
             "event": event,
             "preview": base64.b64encode(encoded).decode() if ok else "",
         }

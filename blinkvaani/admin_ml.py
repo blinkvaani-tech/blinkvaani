@@ -4,6 +4,7 @@ import base64
 import csv
 import hashlib
 import json
+import os
 import re
 import tempfile
 import threading
@@ -65,11 +66,17 @@ def read_json(path: Path):
 
 
 def db_has_ml_tables(con) -> bool:
-    try:
-        con.execute("SELECT 1 FROM ml_datasets LIMIT 1").fetchone()
-        return True
-    except Exception:  # noqa: BLE001
-        return False
+    if os.getenv("BLINKVAANI_POSTGRES_URL"):
+        return bool(
+            con.execute("SELECT to_regclass('ml_datasets')").fetchone()[0]
+            and con.execute("SELECT to_regclass('ml_models')").fetchone()[0]
+        )
+    return (
+        con.execute(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('ml_datasets','ml_models')"
+        ).fetchone()[0]
+        == 2
+    )
 
 
 def hydrate_dataset(key: str) -> Path | None:

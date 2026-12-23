@@ -168,7 +168,6 @@ async def protect(req, call_next):
     if req.url.path.startswith("/api/") or res.status_code == 404:
         res.headers["X-Robots-Tag"] = "noindex, nofollow"
     return res
-    return res
 
 
 def user(req, con, role=None):
@@ -227,7 +226,7 @@ def password_of(s):
 
 
 def send_code(con, u, purpose):
-    code = secrets.token_urlsafe(18)
+    code = f"{secrets.randbelow(1_000_000):06d}"
     mail_mode = admin_system.config(con).mail_mode
     provider = select_provider(mail_mode)
     hosted_env = any(
@@ -235,11 +234,22 @@ def send_code(con, u, purpose):
         for k in ("BLINKVAANI_HOST", "RENDER_EXTERNAL_HOSTNAME", "KOYEB_PUBLIC_DOMAIN", "SPACE_HOST")
     )
     if provider:
+        subject = (
+            "BlinkVaani Password Reset OTP"
+            if purpose == "reset"
+            else "BlinkVaani Email Verification OTP"
+        )
+        label = "password reset" if purpose == "reset" else "email verification"
+        body = (
+            f"Your BlinkVaani {label} OTP is: {code}\n\n"
+            "Enter this 6-digit OTP within 15 minutes.\n"
+            "If you did not request this code, ignore this message."
+        )
         try:
             deliver(
                 u["email"],
-                "BlinkVaani " + purpose + " code",
-                "Your single-use code expires in 15 minutes.\n\n" + code,
+                subject,
+                body,
                 mail_mode=mail_mode,
             )
         except DeliveryError as exc:
@@ -290,18 +300,46 @@ def auth(action: str, p: Credentials, req: Request, res: Response):
         if action in ("forgot", "resend"):
             if u and u["active"] and (action == "forgot" or not u["verified"]):
                 send_code(con, u, "reset" if action == "forgot" else "verify")
-            return {"notice": "If the account is eligible, a code has been sent."}
+            return {"notice": "If the account is eligible, a 6-digit OTP has been sent."}
         if action in ("reset", "verify"):
             c = con.execute(
                 "SELECT * FROM codes WHERE owner=? AND purpose=?",
                 (u["id"] if u else 0, action),
             ).fetchone()
-            if (
-                not c
-                or c["expires"] < time.time()
-                or not hmac.compare_digest(c["digest"], digest(p.code.strip()))
-            ):
-                raise HTTPException(400, "Invalid or expired code.")
+            submitted = p.code.strip()
+            if not c or c["expires"] < time.time():
+                if u and c:
+                    con.execute(
+                        "DELETE FROM codes WHERE owner=? AND purpose=?",
+                        (u["id"], action),
+                    )
+                return JSONResponse({"detail": "Invalid or expired OTP. Request a new one."}, 400)
+            if int(c["tries"] or 0) >= 5:
+                con.execute(
+                    "DELETE FROM codes WHERE owner=? AND purpose=?",
+                    (u["id"], action),
+                )
+                return JSONResponse(
+                    {"detail": "Too many incorrect OTP attempts. Request a new one."}, 400
+                )
+            if not submitted or not hmac.compare_digest(c["digest"], digest(submitted)):
+                next_tries = int(c["tries"] or 0) + 1
+                if next_tries >= 5:
+                    con.execute(
+                        "DELETE FROM codes WHERE owner=? AND purpose=?",
+                        (u["id"], action),
+                    )
+                    audit(con, f"Account {u['id']} exceeded {action} OTP attempts")
+                    return JSONResponse(
+                        {"detail": "Too many incorrect OTP attempts. Request a new one."}, 400
+                    )
+                con.execute(
+                    "UPDATE codes SET tries=? WHERE owner=? AND purpose=?",
+                    (next_tries, u["id"], action),
+                )
+                return JSONResponse(
+                    {"detail": f"Invalid OTP ({5 - next_tries} attempt(s) left)."}, 400
+                )
             if action == "reset":
                 con.execute(
                     "UPDATE accounts SET password=?,verified=1 WHERE id=?",
@@ -421,16 +459,29 @@ def portal(req: Request):
                     )
                 ),
             )
+            from .admin_ml import VERSION as ML_VERSION
+            from .admin_ml import db_has_ml_tables
+
             metrics = storage.DATA / "metrics.json"
-            result["versions"] = [
+            by_version = {
                 json.loads(f.read_text()).get("version")
                 for f in sorted(
                     (storage.DATA / "models").glob("*/metrics.json"), reverse=True
                 )
-            ]
-            result["metrics"] = (
-                json.loads(metrics.read_text()) if metrics.exists() else None
-            )
+            }
+            active_doc = json.loads(metrics.read_text()) if metrics.exists() else None
+            if db_has_ml_tables(con):
+                for row in con.execute("SELECT version FROM ml_models"):
+                    if re.fullmatch(ML_VERSION, row["version"]):
+                        by_version.add(row["version"])
+                if active_doc is None:
+                    active_row = con.execute(
+                        "SELECT metadata_json FROM ml_models WHERE is_active=1 LIMIT 1"
+                    ).fetchone()
+                    if active_row:
+                        active_doc = json.loads(active_row["metadata_json"])
+            result["versions"] = sorted((v for v in by_version if v), reverse=True)
+            result["metrics"] = active_doc
             return result
         is_owner = u["role"] == "user"
         col, other = ("owner", "carer") if is_owner else ("carer", "owner")
@@ -459,12 +510,21 @@ def portal(req: Request):
                     "SELECT count(*) FROM communication_sessions WHERE owner=?", (uid,)
                 ).fetchone()[0]
             }
+            from .admin_ml import db_has_ml_tables
+
             model = storage.DATA / "metrics.json"
-            result["model"] = (
+            selected_model = (
                 json.loads(model.read_text()).get("selected")
                 if model.exists()
                 else None
             )
+            if selected_model is None and db_has_ml_tables(con):
+                active_row = con.execute(
+                    "SELECT metadata_json FROM ml_models WHERE is_active=1 LIMIT 1"
+                ).fetchone()
+                if active_row:
+                    selected_model = json.loads(active_row["metadata_json"]).get("selected")
+            result["model"] = selected_model
             result["sessions"] = rows(
                 con.execute(
                     "SELECT started FROM communication_sessions WHERE owner=? AND started>? ORDER BY started DESC",

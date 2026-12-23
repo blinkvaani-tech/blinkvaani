@@ -1,18 +1,21 @@
-"""Google OpenID Connect for previously linked, verified non-administrator accounts."""
+"""Google OpenID Connect direct sign-in and account linking for verified non-administrator accounts."""
 
 import base64
 import hashlib
 import hmac
 import importlib.util
+import json
 import os
+import re
 import secrets
 import time
+from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
-from .storage import db, digest
+from .storage import audit, db, digest
 
 router = APIRouter(prefix="/api/google")
 CALLBACK = "/api/google/callback"
@@ -51,7 +54,13 @@ def config():
 
 def request_host(req: Request) -> str:
     forwarded = req.headers.get("x-blinkvaani-forwarded-host", "").strip()
-    if forwarded:
+    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "")
+    if forwarded and (
+        not proxy_secret
+        or hmac.compare_digest(
+            req.headers.get("x-blinkvaani-proxy-secret", ""), proxy_secret
+        )
+    ):
         from . import public_web
 
         if forwarded.split(":")[0].lower() in public_web.configured_hosts():
@@ -70,7 +79,12 @@ def status(req: Request):
 
 
 @router.post("/start")
-def start(req: Request, res: Response, link: bool = False):
+def start(
+    req: Request,
+    res: Response,
+    link: bool = False,
+    role: Literal["user", "caregiver"] = "user",
+):
     from .api import client_ip, limit, user
 
     cfg = config()
@@ -87,7 +101,7 @@ def start(req: Request, res: Response, link: bool = False):
             session = digest(req.cookies["blink_session"])
         con.execute("DELETE FROM google_attempts WHERE expires<=?", (time.time(),))
         con.execute(
-            "INSERT INTO google_attempts VALUES(?,?,?,?,?,?)",
+            "INSERT INTO google_attempts(state,browser,nonce,verifier,expires,link_session,role) VALUES(?,?,?,?,?,?,?)",
             (
                 digest(state),
                 digest(browser),
@@ -95,6 +109,7 @@ def start(req: Request, res: Response, link: bool = False):
                 verifier,
                 time.time() + 300,
                 session,
+                role,
             ),
         )
     res.set_cookie(
@@ -118,7 +133,7 @@ def start(req: Request, res: Response, link: bool = False):
                 "client_id": cfg[0],
                 "redirect_uri": cfg[2],
                 "response_type": "code",
-                "scope": "openid email",
+                "scope": "openid email profile",
                 "state": state,
                 "nonce": nonce,
                 "code_challenge": challenge,
@@ -216,12 +231,59 @@ def callback(req: Request, state: str = "", code: str = ""):
                 (subject,),
             ).fetchone()
             if not u:
-                raise HTTPException(
-                    403, "Sign in with your password first and link Google in Settings."
+                verified_email = str(claims.get("email", "")).strip().lower()
+                existing = (
+                    con.execute(
+                        "SELECT id FROM accounts WHERE email=?",
+                        (verified_email,),
+                    ).fetchone()
+                    if verified_email
+                    else None
                 )
-        destination = (
-            "Caregiver%20dashboard" if u["role"] == "caregiver" else "Dashboard"
-        )
+                if existing:
+                    raise HTTPException(
+                        403,
+                        "Sign in with your password first and link Google in Settings.",
+                    )
+                from . import admin_system
+                from .api import email_of, password_of
+
+                if admin_system.config(con).maintenance:
+                    raise HTTPException(
+                        503,
+                        "Maintenance is active. New registrations are temporarily paused.",
+                    )
+                clean_email = email_of(verified_email)
+                acct_role = a["role"] if a["role"] in ("user", "caregiver") else "user"
+                raw_name = re.sub(
+                    r"[\x00-\x1f\x7f]", "", str(claims.get("name") or "")
+                ).strip()[:80]
+                display_name = raw_name or clean_email.split("@")[0][:80]
+                added = con.execute(
+                    "INSERT INTO accounts(email,name,role,password,verified,active,created_at) VALUES(?,?,?,?,1,1,?) RETURNING id",
+                    (
+                        clean_email,
+                        display_name,
+                        acct_role,
+                        password_of(secrets.token_urlsafe(24)),
+                        time.time(),
+                    ),
+                ).fetchone()[0]
+                con.execute(
+                    "INSERT INTO google_identities(subject,owner) VALUES(?,?) ON CONFLICT DO NOTHING",
+                    (subject, added),
+                )
+                u = con.execute("SELECT * FROM accounts WHERE id=?", (added,)).fetchone()
+                audit(
+                    con,
+                    f"Direct Google sign-in created verified {acct_role} account {added}",
+                )
+        if u["role"] == "caregiver":
+            destination = "Caregiver%20dashboard"
+        elif json.loads(u["prefs"] or "{}"):
+            destination = "Dashboard"
+        else:
+            destination = "Onboarding"
         resp = RedirectResponse("/#" + destination, status_code=303)
         if not a["link_session"]:
             token = secrets.token_urlsafe(32)

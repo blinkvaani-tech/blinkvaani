@@ -302,6 +302,11 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertEqual([d["id"] for d in library.json()["datasets"]], [ds_id])
         self.assertEqual([v["version"] for v in library.json()["versions"]], [version])
 
+        admin_portal_before = self.client.get("/api/portal")
+        self.assertEqual(admin_portal_before.status_code, 200)
+        self.assertEqual(admin_portal_before.json()["versions"], [version])
+        self.assertIsNone(admin_portal_before.json()["metrics"])
+
         act = self.client.post(
             "/api/admin/ml/activate",
             json={"version": version, "expected_active": None},
@@ -309,6 +314,31 @@ class PublicWebAndHostingTests(unittest.TestCase):
         self.assertEqual(act.status_code, 200, act.text)
         self.assertEqual(act.json()["active"], version)
         self.assertTrue((Path(self.temp.name) / "models" / version / "classifier.joblib").is_file())
+
+        # Wipe ephemeral disk again after activation and confirm /api/portal hydrates from DB
+        shutil.rmtree(Path(self.temp.name) / "models", ignore_errors=True)
+        (Path(self.temp.name) / "metrics.json").unlink(missing_ok=True)
+        admin_portal_after = self.client.get("/api/portal")
+        self.assertEqual(admin_portal_after.status_code, 200)
+        self.assertEqual(admin_portal_after.json()["versions"], [version])
+        self.assertEqual(admin_portal_after.json()["metrics"]["version"], version)
+        with storage.db() as con:
+            con.execute(
+                "INSERT INTO accounts(email,name,role,password,verified) VALUES('mluser@example.test','User','user',?,1)",
+                (password_of("ml-user-password-1"),),
+            )
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/login",
+                json={"email": "mluser@example.test", "password": "ml-user-password-1"},
+            ).status_code,
+            200,
+        )
+        user_portal_after = self.client.get("/api/portal")
+        self.assertEqual(user_portal_after.status_code, 200)
+        self.assertEqual(
+            user_portal_after.json()["model"], admin_portal_after.json()["metrics"]["selected"]
+        )
         self.assertEqual(uuid.UUID(bytes=uuid.uuid4().bytes).version, 4)
 
     def test_cloudflare_pages_deployment_config_and_camera_headers(self):

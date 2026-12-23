@@ -5,9 +5,26 @@ import getpass
 import os
 import secrets
 import time
+from pathlib import Path
+
+
+def _load_dotenv():
+    env_file = Path(__file__).resolve().parents[1] / ".env"
+    if not env_file.is_file():
+        return
+    for raw in env_file.read_text(encoding="utf8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
 
 
 def main():
+    _load_dotenv()
     parser = argparse.ArgumentParser(description="BlinkVaani AI")
     parser.add_argument(
         "command", choices=["serve", "admin", "stop"], nargs="?", default="serve"

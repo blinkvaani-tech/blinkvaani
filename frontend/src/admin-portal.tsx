@@ -42,11 +42,13 @@ type SystemSettingsData = {
   default_language: LangCode;
   languages: LangCode[];
   maintenance: boolean;
-  mail_mode: "automatic" | "smtp" | "local";
+  mail_mode: "automatic" | "resend" | "smtp" | "local";
   caregiver_mail: boolean;
   audit_days: 0 | 30 | 90 | 365;
   announcement: string;
   smtp_ready: boolean;
+  resend_ready?: boolean;
+  smtp_relay_ready?: boolean;
   smtp_host: string;
   smtp_sender: string;
   local_mail_available: boolean;
@@ -841,16 +843,39 @@ export function AdminSystemSettings({
           onChange={(e) =>
             setForm({
               ...form,
-              mail_mode: e.target.value as "automatic" | "smtp" | "local",
+              mail_mode: e.target.value as
+                | "automatic"
+                | "resend"
+                | "smtp"
+                | "local",
             })
           }
         >
-          <option value="automatic">Automatic (SMTP when configured, otherwise local demo)</option>
-          <option value="smtp" disabled={!form.smtp_ready}>
-            Configured SMTP relay {form.smtp_ready ? `(${form.smtp_host})` : "(not configured)"}
+          <option value="automatic">
+            Automatic (Resend or SMTP when configured, otherwise local demo)
+          </option>
+          <option value="resend" disabled={!form.resend_ready}>
+            Resend HTTPS API{" "}
+            {form.resend_ready
+              ? form.smtp_sender
+                ? `(${form.smtp_sender})`
+                : "(configured)"
+              : "(not configured)"}
+          </option>
+          <option
+            value="smtp"
+            disabled={!(form.smtp_relay_ready ?? form.smtp_ready)}
+          >
+            Configured SMTP relay{" "}
+            {(form.smtp_relay_ready ?? form.smtp_ready)
+              ? form.smtp_host
+                ? `(${form.smtp_host})`
+                : "(configured)"
+              : "(not configured)"}
           </option>
           <option value="local" disabled={!form.local_mail_available}>
-            Local demonstration terminal {form.local_mail_available ? "" : "(unavailable)"}
+            Local demonstration terminal{" "}
+            {form.local_mail_available ? "" : "(unavailable)"}
           </option>
         </select>
       </label>

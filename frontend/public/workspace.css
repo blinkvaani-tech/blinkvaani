@@ -186,6 +186,62 @@ dialog::backdrop {
 .print-selection {
   display: none;
 }
+.hold-meter {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--wash);
+}
+.hold-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86em;
+  margin-bottom: 6px;
+}
+.hold-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.hold-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.06s linear, background-color 0.12s ease;
+}
+.hold-fill.hold-natural {
+  background: #64748b;
+}
+.hold-fill.hold-short {
+  background: #0284c7;
+}
+.hold-fill.hold-long {
+  background: #0d9488;
+}
+.hold-fill.hold-command {
+  background: #d97706;
+}
+.hold-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+  opacity: 0.5;
+}
+.hold-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76em;
+  color: var(--quiet);
+  margin-top: 4px;
+}
 button,
 .btn {
   transition: background-color 0.14s ease;

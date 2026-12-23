@@ -95,7 +95,25 @@ export function Auth({
             </h2>
           </>
         ) : (
-          <h1>{t(page)}</h1>
+          <>
+            <h1>{t(page)}</h1>
+            {page === "Forgot password" && (
+              <p className="pub-hero-note">
+                Enter your registered email to receive a single-use 6-digit OTP.
+              </p>
+            )}
+            {page === "Reset password" && (
+              <p className="pub-hero-note">
+                Enter the 6-digit OTP sent to your email (expires in 15 minutes)
+                and choose a new password.
+              </p>
+            )}
+            {page === "Verify email" && (
+              <p className="pub-hero-note">
+                Enter the 6-digit OTP sent to your email to verify your account.
+              </p>
+            )}
+          </>
         )}
         {page === "Register" && (
           <>
@@ -206,16 +224,22 @@ export function Auth({
             {t("Email code")}
             <input
               required
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={32}
+              placeholder="Enter 6-digit OTP"
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
           </label>
         )}
         <button className="primary" disabled={busy}>
-          {t(page)}
+          {page === "Forgot password" ? t("Send OTP") : t(page)}
         </button>
         {feedback && <p role="alert">{t(feedback)}</p>}
-        {page === "Sign in" && <GoogleLogin />}
+        {["Sign in", "Register"].includes(page) && (
+          <GoogleLogin role={page === "Register" ? role : "user"} />
+        )}
         <div className="buttons">
           {["Sign in", "Register", "Forgot password", "Verify email"]
             .filter((n) => n !== page)
@@ -236,16 +260,19 @@ export function Auth({
               </a>
             ))}
         </div>
-        {page === "Verify email" && (
+        {["Verify email", "Reset password"].includes(page) && (
           <button
             type="button"
+            disabled={busy}
             onClick={() =>
-              api("auth/resend", { email })
+              api(page === "Reset password" ? "auth/forgot" : "auth/resend", {
+                email,
+              })
                 .then((d) => setFeedback(d.notice))
                 .catch((e) => setFeedback(e.message))
             }
           >
-            {t("Resend code")}
+            {t(page === "Reset password" ? "Resend OTP" : "Resend code")}
           </button>
         )}
         <div className="buttons">

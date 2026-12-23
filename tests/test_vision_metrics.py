@@ -1,8 +1,9 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
 
+from blinkvaani import storage, vision
 from blinkvaani.engine import (
     CODES,
     EXTENDED_FEATURES,
@@ -51,3 +52,30 @@ class VisionMetricsTests(TestCase):
         self.assertEqual(len(LETTERS), len(CODES))
         for char, seq in CODES.items():
             self.assertEqual(LETTERS[seq], char)
+
+    def test_camera_frame_reports_hold_seconds(self):
+        import cv2
+
+        sample = cv2.imread(str(storage.ROOT / "sample/astronaut.jpg"))
+        cap = Mock()
+        cap.isOpened.return_value = True
+        cap.read.return_value = (True, sample)
+        with (
+            patch("cv2.VideoCapture", return_value=cap),
+            patch("blinkvaani.vision.landmarks", return_value=(Mock(), Mock())),
+            patch(
+                "blinkvaani.vision.tracking_measurement",
+                side_effect=[((0.35, 0.35), ""), ((0.12, 0.12), ""), ((0.12, 0.12), "")],
+            ),
+            patch("blinkvaani.vision.time.monotonic", side_effect=[1.0, 2.0, 2.05, 2.4]),
+        ):
+            cam = vision.Camera(0, None, False)
+            open_frame = cam.frame()
+            self.assertEqual(open_frame["hold_seconds"], 0.0)
+            self.assertFalse(open_frame["closed"])
+            closed_start = cam.frame()
+            self.assertTrue(closed_start["closed"])
+            self.assertEqual(closed_start["hold_seconds"], 0.0)
+            closed_held = cam.frame()
+            self.assertTrue(closed_held["closed"])
+            self.assertGreaterEqual(closed_held["hold_seconds"], 0.3)

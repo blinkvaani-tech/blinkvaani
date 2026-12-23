@@ -3,7 +3,13 @@ import { api } from "./shared";
 import { UILanguage } from "./ui-language";
 import { localCopy } from "./localized";
 
-export function GoogleLogin({ link = false }: { link?: boolean }) {
+export function GoogleLogin({
+  link = false,
+  role = "user",
+}: {
+  link?: boolean;
+  role?: string;
+}) {
   const language = React.useContext(UILanguage);
   const [enabled, setEnabled] = useState(false),
     [message, setMessage] = useState("");
@@ -15,10 +21,10 @@ export function GoogleLogin({ link = false }: { link?: boolean }) {
   if (!enabled) return null;
   async function start() {
     try {
-      const { url } = await api(
-        "google/start" + (link ? "?link=true" : ""),
-        {},
-      );
+      const qs = link
+        ? "link=true"
+        : new URLSearchParams({ role }).toString();
+      const { url } = await api("google/start?" + qs, {});
       location.assign(url);
     } catch (e) {
       setMessage((e as Error).message);

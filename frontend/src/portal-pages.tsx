@@ -1,4 +1,4 @@
-import React, { lazy, useState } from "react";
+import React, { lazy, useEffect, useState } from "react";
 import { api, go, Prefs, StudioProps } from "./shared";
 import { GoogleLogin } from "./google-login";
 import { caregiverNav, userNav } from "./workspace-nav";
@@ -79,6 +79,10 @@ export function PortalPage({
     [filter, setFilter] = useState(""),
     [settings, settingsSet] = useState<Prefs>({ ...prefs }),
     [name, setName] = useState(p?.me.name || "");
+  useEffect(() => {
+    settingsSet({ ...prefs });
+    setName(p?.me.name || "");
+  }, [page]);
   const [guestPending, setGuestPending] = useState<{
     draft: string;
     hasPrefs: boolean;
@@ -437,6 +441,16 @@ export function PortalPage({
             />
           </label>
           {p && p.me.role !== "admin" && <GoogleLogin link />}
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.audioCues !== false}
+              onChange={(e) =>
+                settingsSet({ ...settings, audioCues: e.target.checked })
+              }
+            />
+            {t("Blink audio cues (dot / dash / hold chimes)")}
+          </label>
           {(
             ["contrast", "large", "model", "dark", "reduceMotion"] as const
           ).map((k, i) => (

@@ -31,6 +31,7 @@ export type Prefs = {
   language?: string;
   contrast?: boolean;
   large?: boolean;
+  audioCues?: boolean;
   model?: boolean;
   index?: number;
   scan?: number;

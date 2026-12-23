@@ -46,8 +46,11 @@ class GoogleFlowTests(TestCase):
             )
         self.c.cookies.set("blink_session", "local-session")
 
-    def begin(self, link=False):
-        r = self.c.post("/api/google/start", params={"link": str(link).lower()})
+    def begin(self, link=False, role="user"):
+        r = self.c.post(
+            "/api/google/start",
+            params={"link": str(link).lower(), "role": role},
+        )
         self.assertEqual(r.status_code, 200, r.text)
         params = parse_qs(urlsplit(r.json()["url"]).query)
         self.assertEqual(params["code_challenge_method"], ["S256"])
@@ -94,3 +97,48 @@ class GoogleFlowTests(TestCase):
         with storage.db() as con:
             con.execute("UPDATE accounts SET active=0 WHERE id=?", (self.uid,))
         self.assertEqual(self.finish(state, nonce).status_code, 403)
+
+    def test_direct_google_login_auto_provisions_and_reuses_account(self):
+        self.c.cookies.clear()
+        state, nonce = self.begin(role="user")
+        resp = self.finish(
+            state,
+            nonce,
+            sub="brand-new-google-sub",
+            email="direct.google@example.test",
+            name="Direct Google User",
+        )
+        self.assertEqual(resp.status_code, 303, resp.text)
+        self.assertEqual(resp.headers["location"], "/#Onboarding")
+        me = self.c.get("/api/me")
+        self.assertEqual(me.status_code, 200)
+        created = me.json()
+        self.assertEqual(created["email"], "direct.google@example.test")
+        self.assertEqual(created["name"], "Direct Google User")
+        self.assertEqual(created["role"], "user")
+
+        # Subsequent direct Google login reuses the exact same account
+        self.c.cookies.clear()
+        state, nonce = self.begin()
+        resp2 = self.finish(
+            state,
+            nonce,
+            sub="brand-new-google-sub",
+            email="direct.google@example.test",
+        )
+        self.assertEqual(resp2.status_code, 303)
+        self.assertEqual(self.c.get("/api/me").json()["id"], created["id"])
+
+        # Direct caregiver provisioning via /register flow
+        self.c.cookies.clear()
+        state, nonce = self.begin(role="caregiver")
+        resp3 = self.finish(
+            state,
+            nonce,
+            sub="brand-new-care-sub",
+            email="direct.care@example.test",
+            name="Direct Caregiver",
+        )
+        self.assertEqual(resp3.status_code, 303)
+        self.assertEqual(resp3.headers["location"], "/#Caregiver%20dashboard")
+        self.assertEqual(self.c.get("/api/me").json()["role"], "caregiver")

@@ -209,12 +209,51 @@ class PortalTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as out:
             self.user.post("/api/auth/forgot", json={"email": "u@example.test"})
         code = out.getvalue().strip().split()[-1]
+        self.assertRegex(code, r"^\d{6}$")
+        wrong_otp = "000000" if code != "000000" else "111111"
+        for remaining in range(4, 0, -1):
+            fail = self.user.post(
+                "/api/auth/reset",
+                json={
+                    "email": "u@example.test",
+                    "password": "changed-pw-456",
+                    "code": wrong_otp,
+                },
+            )
+            self.assertEqual(fail.status_code, 400)
+            self.assertIn(f"{remaining} attempt", fail.json()["detail"])
+        exhausted = self.user.post(
+            "/api/auth/reset",
+            json={
+                "email": "u@example.test",
+                "password": "changed-pw-456",
+                "code": wrong_otp,
+            },
+        )
+        self.assertEqual(exhausted.status_code, 400)
+        self.assertIn("Too many", exhausted.json()["detail"])
+        # Even the old OTP is cleared after lockout; must request a fresh OTP
+        self.assertEqual(
+            self.user.post(
+                "/api/auth/reset",
+                json={
+                    "email": "u@example.test",
+                    "password": "changed-pw-456",
+                    "code": code,
+                },
+            ).status_code,
+            400,
+        )
+        with redirect_stdout(io.StringIO()) as out2:
+            self.user.post("/api/auth/forgot", json={"email": "u@example.test"})
+        fresh_code = out2.getvalue().strip().split()[-1]
+        self.assertRegex(fresh_code, r"^\d{6}$")
         r = self.user.post(
             "/api/auth/reset",
             json={
                 "email": "u@example.test",
                 "password": "changed-pw-456",
-                "code": code,
+                "code": fresh_code,
             },
         )
         self.assertEqual(r.status_code, 200, r.text)

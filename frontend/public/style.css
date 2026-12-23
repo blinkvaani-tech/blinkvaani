@@ -305,6 +305,7 @@ textarea {
   resize: vertical;
 }
 .view {
+  position: relative;
   aspect-ratio: 4/3;
   display: grid;
   place-items: center;
@@ -317,6 +318,15 @@ textarea {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.eye-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  transform: scaleX(-1);
 }
 .eyeicon svg {
   width: 100px;

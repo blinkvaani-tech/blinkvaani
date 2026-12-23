@@ -8,3 +8,5 @@ joblib==1.6.0
 httpx==0.29.0
 openpyxl==3.1.5
 psycopg[binary]==3.3.10
+google-auth[requests]==2.63.3
+requests==2.34.2

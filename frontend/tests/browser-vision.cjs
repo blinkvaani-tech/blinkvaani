@@ -25,6 +25,7 @@ async function main() {
     MP_RIGHT_EYE,
     computeEyeAspectRatio,
     extractMediaPipeEyeMeasurement,
+    extractEyeLandmarks,
     checkLuminanceQuality,
     BrowserEyeEvents,
     MEDIAPIPE_WASM_ROOT,
@@ -81,6 +82,11 @@ async function main() {
 
   const uneven = extractMediaPipeEyeMeasurement([makeFace({ earHeight: 0.005, asym: 0.03 })], 640, 480);
   assert.match(uneven.quality, /Unreliable eye landmarks/);
+
+  assert.equal(extractEyeLandmarks([]), undefined);
+  const contours = extractEyeLandmarks([makeFace({ earHeight: 0.015 })]);
+  assert.equal(contours?.left.length, 6);
+  assert.equal(contours?.right.length, 6);
 
   // 3. Luminance checks
   const darkBuf = new Uint8ClampedArray(64 * 48 * 4).fill(10);

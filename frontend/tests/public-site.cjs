@@ -183,6 +183,26 @@ async function main() {
   await page.getByRole("button", { name: "Show password" }).click();
   await expect(pwInput).toHaveAttribute("type", "text");
 
+  // Verify Forgot password OTP flow UI and direct Continue with Google button (when enabled)
+  const gCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  const gp = await gCtx.newPage();
+  await gp.route("**/api/google/status", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ enabled: true }) }),
+  );
+  await gp.goto(base + "/login");
+  await expect(gp.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await gp.goto(base + "/register");
+  await expect(gp.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await gp.goto(base + "/forgot-password");
+  await expect(gp.getByRole("button", { name: "Send OTP" })).toBeVisible();
+  await gp.getByLabel("Email", { exact: true }).fill("otp.check@example.test");
+  await gp.getByRole("button", { name: "Send OTP" }).click();
+  await expect(gp.getByRole("heading", { name: "Reset password" })).toBeVisible();
+  await expect(gp.getByLabel("Email code")).toHaveAttribute("placeholder", "Enter 6-digit OTP");
+  await expect(gp.getByRole("button", { name: "Resend OTP" })).toBeVisible();
+  await runAxe(gp, "/forgot-password-otp", failures);
+  await gCtx.close();
+
   // 4. "Continue as guest" / "Try as Guest" opens Guest Communication Studio directly without login
   await page.getByRole("link", { name: "Continue as guest" }).click();
   await expect(page).toHaveURL(base + "/guest");

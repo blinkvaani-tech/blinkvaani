@@ -19,12 +19,19 @@ module.exports = async function timedMorse(browser, base) {
     const buffer = page.locator(".signal strong");
     const message = page.getByLabel("Decoded message");
     let marker = 0;
-    async function frame(kind = null, eye = 0.3, duration = 0.4) {
+    async function frame(
+      kind = null,
+      eye = 0.3,
+      duration = 0.4,
+      closed = false,
+      hold_seconds = 0,
+    ) {
       marker++;
       camera.send(
         JSON.stringify({
           eye,
-          closed: false,
+          closed,
+          hold_seconds,
           preview: "",
           classifier: "calibrated rules",
           blink_count: marker,
@@ -38,6 +45,21 @@ module.exports = async function timedMorse(browser, base) {
         page.getByText(new RegExp("^" + marker + " blinks ·")),
       ).toBeVisible();
     }
+    await expect(
+      page.getByRole("button", { name: "Audio cues: On" }),
+    ).toBeVisible();
+    await frame(null, 0.11, 0.35, true, 0.35);
+    await expect(page.getByText("0.35 s · Dot zone")).toBeVisible();
+    await frame(null, 0.11, 0.85, true, 0.85);
+    await expect(page.getByText("0.85 s · Dash zone")).toBeVisible();
+    await page.getByRole("button", { name: "Audio cues: On" }).click();
+    await expect(
+      page.getByRole("button", { name: "Audio cues: Muted" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Audio cues: Muted" }).click();
+    await expect(
+      page.getByRole("button", { name: "Audio cues: On" }),
+    ).toBeVisible();
     await frame("short");
     await expect(buffer).toHaveText("•");
     await page.clock.fastForward(1049);

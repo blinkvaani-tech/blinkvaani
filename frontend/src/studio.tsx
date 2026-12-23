@@ -13,8 +13,10 @@ import {
 } from "./shared";
 import {
   formatBrowserCameraError,
+  type Point2D,
   startBrowserMediaPipeCamera,
 } from "./browser-vision";
+import { classifyHoldStage, playCue, unlockAudio } from "./audio-cues";
 import { complete, predict, sentences, translatePhrase } from "./language";
 import { TrialPanel, useTrial } from "./trials";
 import { label } from "./ui-language";
@@ -36,6 +38,8 @@ type Frame = {
   classifier?: string;
   eye: number | null;
   closed: boolean;
+  hold_seconds?: number;
+  landmarks?: { left: Point2D[]; right: Point2D[] };
   event?: EventData;
   preview: string;
   error?: string;
@@ -86,14 +90,19 @@ export function Studio({
     hostedRemote ? "browser" : "local",
   );
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const browserStopRef = useRef<(() => void) | null>(null);
   const browserSeqRef = useRef(0);
+  const holdStageRef = useRef(0);
+  const audioEnabled = prefs.audioCues !== false;
   const isGuestDraftPage =
     !portal && (page === "Live demo" || page === "Virtual keyboard");
   const [cal, setCal] = useState<Cal>({ ...defaults, ...prefs.calibration });
   const [active, setActive] = useState(false),
     [preview, setPreview] = useState(""),
     [eye, setEye] = useState<number | null>(null),
+    [holdSeconds, setHoldSeconds] = useState(0),
+    [holdClosed, setHoldClosed] = useState(false),
     [status, setStatus] = useState("Camera off");
   const initialDraft = "";
   const [draft, setDraft] = useState(initialDraft),
@@ -173,13 +182,14 @@ export function Studio({
       if (fieldTrial) trial.committed();
       text(draftRef.current + letter);
       setLast(letter + " · " + seq);
+      playCue("commit", audioEnabled);
     } else {
       setLast("Unknown sequence " + seq + " — try again");
     }
     code("");
     timing.current.symbolAt = 0;
   }
-  function input(symbol: string) {
+  function input(symbol: string, manual = true) {
     if (symbolsRef.current.length >= 6) {
       setLast("Finish or delete the current letter");
       return;
@@ -187,13 +197,50 @@ export function Studio({
     code(symbolsRef.current + symbol);
     timing.current = { symbolAt: performance.now(), wordAt: performance.now() };
     setLast(symbol === "." ? "Short blink" : "Long blink");
+    if (manual || holdStageRef.current === 0) {
+      playCue(symbol === "." ? "dot" : "dash", audioEnabled);
+    }
   }
   function erase() {
+    playCue("erase", audioEnabled);
     if (symbolsRef.current) code(symbolsRef.current.slice(0, -1));
     else text(draftRef.current.slice(0, -1));
   }
+  function drawEyeOverlay(landmarks?: { left: Point2D[]; right: Point2D[] }) {
+    const canvas = overlayRef.current;
+    if (!canvas) return;
+    const video = videoRef.current;
+    const w = video?.videoWidth || 640;
+    const h = video?.videoHeight || 480;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    if (!landmarks) return;
+    ctx.strokeStyle = "#14B8A6";
+    ctx.fillStyle = "rgba(20, 184, 166, 0.16)";
+    ctx.lineWidth = Math.max(1.5, w / 260);
+    for (const pts of [landmarks.left, landmarks.right]) {
+      if (!pts.length) continue;
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const px = p.x * w;
+        const py = p.y * h;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
   function close() {
     browserSeqRef.current += 1;
+    holdStageRef.current = 0;
+    setHoldSeconds(0);
+    setHoldClosed(false);
+    drawEyeOverlay(undefined);
     code("");
     setSignal({});
     setTrace([]);
@@ -218,6 +265,7 @@ export function Studio({
   }
   async function start() {
     if (active || socket.current || browserStopRef.current) return;
+    if (audioEnabled) unlockAudio();
     if (cameraEngine === "browser" || hostedRemote) {
       if (!videoRef.current) return;
       const seq = ++browserSeqRef.current;
@@ -604,6 +652,23 @@ export function Studio({
     freezeScan.current = f.closed || f.eye === null;
     setEye(f.eye);
     setPreview(f.preview);
+    if (cameraEngine === "browser" || hostedRemote) {
+      drawEyeOverlay(f.landmarks);
+    }
+    const held =
+      f.eye !== null && typeof f.hold_seconds === "number" ? f.hold_seconds : 0;
+    const isClosed = f.eye !== null && f.closed;
+    setHoldSeconds(held);
+    setHoldClosed(isClosed);
+    if (isClosed && held > 0) {
+      const { stage: nextStage } = classifyHoldStage(held, true, cal);
+      if (nextStage > holdStageRef.current) {
+        if (nextStage === 1) playCue("tick_short", audioEnabled);
+        else if (nextStage === 2) playCue("tick_long", audioEnabled);
+        else if (nextStage === 3) playCue("tick_command", audioEnabled);
+        holdStageRef.current = nextStage;
+      }
+    }
     setStatus(
       f.eye === null
         ? f.quality || "Tracking lost · face the camera"
@@ -612,6 +677,7 @@ export function Studio({
           : "Eyes open",
     );
     if (f.eye === null) {
+      holdStageRef.current = 0;
       timing.current = { symbolAt: 0, wordAt: 0 };
       if (symbolsRef.current) {
         code("");
@@ -619,6 +685,7 @@ export function Studio({
       }
       return;
     }
+    try {
     if (calibrating || training) {
       if (calibrating && stage === "open" && !f.closed) {
         const v = f.eye;
@@ -664,6 +731,7 @@ export function Studio({
     )
       return;
     if (e?.kind === "command") {
+      if (holdStageRef.current < 3) playCue("command", audioEnabled);
       setKeyboard(false);
       setConfirm("");
       switchMode(modeRef.current === "scan" ? "compose" : "scan");
@@ -673,6 +741,9 @@ export function Studio({
     if (modeRef.current === "paused") return;
     if (modeRef.current === "scan") {
       if (e?.kind === "short" || e?.kind === "long") {
+        if (holdStageRef.current === 0) {
+          playCue(e.kind === "short" ? "dot" : "dash", audioEnabled);
+        }
         if (rows && row === null) {
           setRow(scanRef.current % rowCount);
           scanRef.current = 0;
@@ -693,7 +764,7 @@ export function Studio({
     }
     if (e?.kind === "uncertain") setLast("Uncertain closure discarded");
     if (e?.kind === "short" || e?.kind === "long") {
-      input(e.kind === "short" ? "." : "-");
+      input(e.kind === "short" ? "." : "-", false);
       return;
     }
     const t = timing.current,
@@ -704,6 +775,9 @@ export function Studio({
       if (draftRef.current && !draftRef.current.endsWith(" "))
         text(draftRef.current + " ");
       t.wordAt = 0;
+    }
+    } finally {
+      if (!isClosed) holdStageRef.current = 0;
     }
   };
   function derive() {
@@ -793,6 +867,17 @@ export function Studio({
                 transform: "scaleX(-1)",
               }}
             />
+            <canvas
+              ref={overlayRef}
+              className="eye-overlay"
+              aria-hidden="true"
+              style={{
+                display:
+                  (cameraEngine === "browser" || hostedRemote) && active
+                    ? "block"
+                    : "none",
+              }}
+            />
             {preview ? (
               <img
                 alt="Local camera preview"
@@ -839,6 +924,67 @@ export function Studio({
                     .join(" ")}
                 />
               </svg>
+              {(() => {
+                const { zone } = classifyHoldStage(holdSeconds, holdClosed, cal);
+                const maxSec = Math.max(cal.command, 0.5);
+                const pct = Math.min(
+                  100,
+                  Math.round((holdSeconds / maxSec) * 100),
+                );
+                const shortPct = Math.min(
+                  96,
+                  Math.round((cal.short / maxSec) * 100),
+                );
+                const longPct = Math.min(
+                  98,
+                  Math.round((cal.long / maxSec) * 100),
+                );
+                const zoneText =
+                  zone === "command"
+                    ? "Mode switch zone"
+                    : zone === "long"
+                      ? "Dash zone"
+                      : zone === "short"
+                        ? "Dot zone"
+                        : zone === "natural"
+                          ? "Natural blink"
+                          : "Ready";
+                return (
+                  <div
+                    className="hold-meter"
+                    role="group"
+                    aria-label="Live blink hold duration meter"
+                  >
+                    <div className="hold-head">
+                      <span>{t("Hold duration")}</span>
+                      <strong>
+                        {holdSeconds.toFixed(2)} s · {t(zoneText)}
+                      </strong>
+                    </div>
+                    <div className="hold-track">
+                      <div
+                        className={"hold-fill hold-" + zone}
+                        style={{ width: pct + "%" }}
+                      />
+                      <span
+                        className="hold-mark"
+                        style={{ left: shortPct + "%" }}
+                        title={`Dot ≥ ${cal.short.toFixed(2)} s`}
+                      />
+                      <span
+                        className="hold-mark"
+                        style={{ left: longPct + "%" }}
+                        title={`Dash ≥ ${cal.long.toFixed(2)} s`}
+                      />
+                    </div>
+                    <div className="hold-scale" aria-hidden="true">
+                      <span>Dot {cal.short.toFixed(2)}s</span>
+                      <span>Dash {cal.long.toFixed(2)}s</span>
+                      <span>Mode {cal.command.toFixed(2)}s</span>
+                    </div>
+                  </div>
+                );
+              })()}
               <p>
                 Left EAR {signal.left?.toFixed(3) ?? "—"} · Right EAR{" "}
                 {signal.right?.toFixed(3) ?? "—"} · {signal.fps ?? "—"} fps
@@ -865,14 +1011,29 @@ export function Studio({
               </select>
             </label>
           )}
-          <button
-            className="primary"
-            onClick={() =>
-              socket.current || browserStopRef.current ? close() : void start()
-            }
-          >
-            {t(active ? "Stop camera" : "Start camera")}
-          </button>
+          <div className="buttons">
+            <button
+              className="primary"
+              onClick={() =>
+                socket.current || browserStopRef.current
+                  ? close()
+                  : void start()
+              }
+            >
+              {t(active ? "Stop camera" : "Start camera")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={audioEnabled}
+              onClick={() => {
+                const next = !audioEnabled;
+                if (next) unlockAudio();
+                void savePrefs({ ...prefs, audioCues: next });
+              }}
+            >
+              {t(audioEnabled ? "Audio cues: On" : "Audio cues: Muted")}
+            </button>
+          </div>
           {hostedRemote || cameraEngine === "browser" ? (
             <p className="muted">
               Browser MediaPipe processes webcam landmarks locally in this

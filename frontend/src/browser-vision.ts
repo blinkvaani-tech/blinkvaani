@@ -43,8 +43,21 @@ export type BrowserFrame = {
   blink_rate: number | null;
   eye: number | null;
   closed: boolean;
+  hold_seconds: number;
+  landmarks?: { left: Point2D[]; right: Point2D[] };
   event?: BrowserEventData;
 };
+
+export function extractEyeLandmarks(
+  faces: Array<Array<{ x: number; y: number }>>,
+): { left: Point2D[]; right: Point2D[] } | undefined {
+  if (faces.length !== 1 || faces[0].length < 388) return undefined;
+  const pts = faces[0];
+  return {
+    left: MP_LEFT_EYE.map((idx) => ({ x: pts[idx].x, y: pts[idx].y })),
+    right: MP_RIGHT_EYE.map((idx) => ({ x: pts[idx].x, y: pts[idx].y })),
+  };
+}
 
 export function distance(a: Point2D, b: Point2D): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -567,6 +580,13 @@ export async function startBrowserMediaPipeCamera({
             ? (usablePair[0] + usablePair[1]) / 2
             : null;
           const event = eyeEvents.update(ratio, nowSec, usablePair);
+          const holdSeconds =
+            eyeEvents.start !== null
+              ? +Math.max(0, nowSec - eyeEvents.start).toFixed(3)
+              : 0;
+          const landmarks = usablePair
+            ? extractEyeLandmarks(res.faceLandmarks || [])
+            : undefined;
 
           frameTimes.push(nowSec);
           if (frameTimes.length > 32) frameTimes.shift();
@@ -601,6 +621,8 @@ export async function startBrowserMediaPipeCamera({
             closed:
               ratio !== null &&
               (ratio < calibration.closed || eyeEvents.start !== null),
+            hold_seconds: holdSeconds,
+            landmarks,
             event,
           });
         }
