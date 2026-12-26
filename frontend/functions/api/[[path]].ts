@@ -70,8 +70,9 @@ export async function onRequest(context: PagesContext): Promise<Response> {
   headers.set("x-blinkvaani-forwarded-host", incomingUrl.host);
   const clientIp = request.headers.get("CF-Connecting-IP");
   if (clientIp) headers.set("x-blinkvaani-client-ip", clientIp);
-  if (env.BLINKVAANI_PROXY_SECRET) {
-    headers.set("x-blinkvaani-proxy-secret", env.BLINKVAANI_PROXY_SECRET);
+  const proxySecret = (env.BLINKVAANI_PROXY_SECRET || "").trim();
+  if (proxySecret) {
+    headers.set("x-blinkvaani-proxy-secret", proxySecret);
   }
 
   try {

@@ -15,12 +15,24 @@ class DeliveryError(RuntimeError):
     """Raised when no configured email relay succeeds."""
 
 
+def _env(name: str) -> str:
+    value = os.getenv(name, "").strip().strip('"').strip("'").strip()
+    if not value:
+        return ""
+    if (value.startswith("<") and value.endswith(">")) or value in {
+        "re_replace_with_api_key",
+        "replace-with-api-key",
+    }:
+        return ""
+    return value
+
+
 def resend_ready() -> bool:
-    return bool(os.getenv("BLINKVAANI_RESEND_API_KEY") and os.getenv("BLINKVAANI_FROM"))
+    return bool(_env("BLINKVAANI_RESEND_API_KEY") and _env("BLINKVAANI_FROM"))
 
 
 def smtp_ready() -> bool:
-    return bool(os.getenv("BLINKVAANI_SMTP") and os.getenv("BLINKVAANI_FROM"))
+    return bool(_env("BLINKVAANI_SMTP") and _env("BLINKVAANI_FROM"))
 
 
 def relay_ready() -> bool:
@@ -28,8 +40,10 @@ def relay_ready() -> bool:
 
 
 def deliver_resend(address: str, subject: str, body: str) -> None:
-    api_key = os.environ["BLINKVAANI_RESEND_API_KEY"]
-    sender = os.environ["BLINKVAANI_FROM"]
+    api_key = _env("BLINKVAANI_RESEND_API_KEY")
+    sender = _env("BLINKVAANI_FROM")
+    if not api_key or not sender:
+        raise DeliveryError("Configure Resend API key and sender settings.")
     try:
         resp = httpx.post(
             "https://api.resend.com/emails",
@@ -47,27 +61,46 @@ def deliver_resend(address: str, subject: str, body: str) -> None:
             follow_redirects=False,
         )
         resp.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code if exc.response is not None else "?"
+        reason = ""
+        try:
+            payload = exc.response.json()
+            reason = str(payload.get("message") or "")[:120] if isinstance(payload, dict) else ""
+        except (AttributeError, TypeError, ValueError):
+            reason = ""
+        print(
+            f"Resend delivery failed (HTTP {code}){': ' + reason if reason else ''}",
+            flush=True,
+        )
+        raise DeliveryError("Resend email delivery failed.") from exc
     except (httpx.HTTPError, KeyError, ValueError) as exc:
         raise DeliveryError("Resend email delivery failed.") from exc
 
 
 def deliver_smtp(address: str, subject: str, body: str) -> None:
+    sender = _env("BLINKVAANI_FROM")
+    host = _env("BLINKVAANI_SMTP")
+    smtp_user = _env("BLINKVAANI_SMTP_USER")
+    smtp_password = _env("BLINKVAANI_SMTP_PASSWORD")
+    if not host or not sender:
+        raise DeliveryError("Configure SMTP relay and sender settings.")
     message = EmailMessage()
-    message["From"] = os.environ["BLINKVAANI_FROM"]
+    message["From"] = sender
     message["To"] = address
     message["Subject"] = subject
     message.set_content(body)
     try:
         with smtplib.SMTP(
-            os.environ["BLINKVAANI_SMTP"],
-            int(os.getenv("BLINKVAANI_PORT", "587")),
+            host,
+            int(os.getenv("BLINKVAANI_PORT", "587").strip() or "587"),
             timeout=12,
         ) as smtp:
             smtp.starttls(context=ssl.create_default_context())
-            if os.getenv("BLINKVAANI_SMTP_USER"):
+            if smtp_user:
                 smtp.login(
-                    os.environ["BLINKVAANI_SMTP_USER"],
-                    os.environ["BLINKVAANI_SMTP_PASSWORD"],
+                    smtp_user,
+                    smtp_password,
                 )
             smtp.send_message(message)
     except (KeyError, ValueError, OSError, smtplib.SMTPException) as exc:

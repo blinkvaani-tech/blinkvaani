@@ -224,10 +224,18 @@ def change_policy(req: Request, action: str, change: PolicyChange):
 def security_log(req: Request, failed_only: bool = False, page: int = Query(1, ge=1, le=1000000)):
     with db() as con:
         identity(req, con, "admin")
-        predicate = " WHERE event LIKE 'Sign-in failed%'" if failed_only else ""
-        entries = rows(con.execute("SELECT id,event,at FROM audit" + predicate
-                                   + " ORDER BY id DESC LIMIT 30 OFFSET ?", ((page - 1) * 30,)))
-        total = con.execute("SELECT count(*) FROM audit" + predicate).fetchone()[0]
-        failed = con.execute("SELECT count(*) FROM audit WHERE event LIKE 'Sign-in failed%' AND at>=?",
-                             (time.time() - 86400,)).fetchone()[0]
+        prefix = "Sign-in failed%"
+        predicate = " WHERE event LIKE ?" if failed_only else ""
+        filter_args = [prefix] if failed_only else []
+        entries = rows(
+            con.execute(
+                "SELECT id,event,at FROM audit" + predicate + " ORDER BY id DESC LIMIT 30 OFFSET ?",
+                (*filter_args, (page - 1) * 30),
+            )
+        )
+        total = con.execute("SELECT count(*) FROM audit" + predicate, filter_args).fetchone()[0]
+        failed = con.execute(
+            "SELECT count(*) FROM audit WHERE event LIKE ? AND at>=?",
+            (prefix, time.time() - 86400),
+        ).fetchone()[0]
         return {"items": entries, "total": total, "page_size": 30, "failed_24h": failed}

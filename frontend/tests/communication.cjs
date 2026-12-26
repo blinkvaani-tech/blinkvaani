@@ -10,13 +10,25 @@ module.exports = async function communication(page, base) {
     await button(symbol === "." ? "• Dot" : "━ Dash").click();
   await button("Commit letter").click();
   await expect(page.getByLabel("Decoded message")).toHaveValue(".");
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("blink-guest-draft")))
+    .toBe(".");
   await button("Undo").click();
   await expect(page.getByLabel("Decoded message")).toHaveValue("");
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("blink-guest-draft")))
+    .toBeNull();
   await button("Redo").click();
   await expect(page.getByLabel("Decoded message")).toHaveValue(".");
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("blink-guest-draft")))
+    .toBe(".");
   await button("Clear").click();
   await button("Confirm").click();
   await expect(page.getByLabel("Decoded message")).toHaveValue("");
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("blink-guest-draft")))
+    .toBeNull();
   for (let i = 0; i < 6; i++) await button("• Dot").click();
   await button("Commit letter").click();
   await expect(page.getByText(/Unknown sequence/)).toBeVisible();

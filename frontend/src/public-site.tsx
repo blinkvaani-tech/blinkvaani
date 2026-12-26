@@ -1251,7 +1251,7 @@ export function PublicPageView(publicProps: PublicProps) {
 
   if (loadedSubpage) {
     const SyncSubpage = loadedSubpage;
-    return <SyncSubpage {...publicProps} />;
+    return <SyncSubpage key={page} {...publicProps} />;
   }
 
   return (
@@ -1262,7 +1262,7 @@ export function PublicPageView(publicProps: PublicProps) {
         </section>
       }
     >
-      <PublicSubpage {...publicProps} />
+      <PublicSubpage key={page} {...publicProps} />
     </Suspense>
   );
 }

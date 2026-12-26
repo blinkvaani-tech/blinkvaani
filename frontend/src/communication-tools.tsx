@@ -252,14 +252,16 @@ export function QuickMessages({
                 ↓
               </button>
               <button
-                onClick={() => {
-                  void savePrefs({
+                onClick={async () => {
+                  const saved = await savePrefs({
                     ...prefs,
                     phrases: custom.filter((_, n) => n !== i),
                     favoritePhrases: fav.filter((f) => f !== s),
                   });
-                  setEditing(null);
-                  setValue("");
+                  if (saved) {
+                    setEditing(null);
+                    setValue("");
+                  }
                 }}
               >
                 {t("Delete")}

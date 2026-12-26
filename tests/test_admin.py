@@ -465,6 +465,20 @@ class AdminPortalTests(unittest.TestCase):
             1,
         )
 
+        # Pagination with >25 open feedback items returns page 2 (offset=25) cleanly
+        with storage.db() as con:
+            for idx in range(26):
+                con.execute(
+                    "INSERT INTO feedback(body,at,resolved) VALUES(?,?,0)",
+                    (f"Paged feedback {idx}", time.time() + idx),
+                )
+        page1 = self.admin.get("/api/admin/analytics/feedback?status=open&offset=0").json()
+        self.assertEqual(len(page1["items"]), 25)
+        self.assertTrue(page1["more"])
+        page2 = self.admin.get("/api/admin/analytics/feedback?status=open&offset=25").json()
+        self.assertEqual(len(page2["items"]), 1)
+        self.assertFalse(page2["more"])
+
     def test_system_settings_maintenance_and_scheduled_restore(self):
         # Enable maintenance mode and verify write routes return 503
         res = self.admin.post(

@@ -40,6 +40,8 @@ def bootstrap_admin():
         con.execute("BEGIN IMMEDIATE")
         if con.execute("SELECT count(*) FROM accounts WHERE role='admin'").fetchone()[0]:
             return
+        if con.execute("SELECT 1 FROM accounts WHERE email=?", (email,)).fetchone():
+            return
         con.execute(
             "INSERT INTO accounts(email,name,role,password,verified,created_at) VALUES(?,'Administrator','admin',?,1,?)",
             (email, hasher.hash(password), time.time()),
@@ -107,12 +109,12 @@ async def unexpected_error(req, exc):
 
 
 def client_ip(req: Request) -> str:
-    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "")
+    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "").strip()
     forwarded_ip = req.headers.get("x-blinkvaani-client-ip", "").strip()
     if (
         proxy_secret
         and forwarded_ip
-        and hmac.compare_digest(req.headers.get("x-blinkvaani-proxy-secret", ""), proxy_secret)
+        and hmac.compare_digest(req.headers.get("x-blinkvaani-proxy-secret", "").strip(), proxy_secret)
     ):
         return forwarded_ip[:64]
     return req.client.host if req.client else "unknown"
@@ -126,9 +128,9 @@ def valid_write_origin(req: Request, origin: str | None) -> bool:
     host_header = (req.headers.get("host") or "").lower()
     if origin_netloc == host_header:
         return True
-    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "")
+    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "").strip()
     if proxy_secret and not hmac.compare_digest(
-        req.headers.get("x-blinkvaani-proxy-secret", ""), proxy_secret
+        req.headers.get("x-blinkvaani-proxy-secret", "").strip(), proxy_secret
     ):
         return False
     origin_host = (parsed.hostname or "").lower()
@@ -307,7 +309,7 @@ def auth(action: str, p: Credentials, req: Request, res: Response):
                 (u["id"] if u else 0, action),
             ).fetchone()
             submitted = p.code.strip()
-            if not c or c["expires"] < time.time():
+            if not u or not u["active"] or not c or c["expires"] < time.time():
                 if u and c:
                     con.execute(
                         "DELETE FROM codes WHERE owner=? AND purpose=?",
@@ -464,12 +466,12 @@ def portal(req: Request):
 
             metrics = storage.DATA / "metrics.json"
             by_version = {
-                json.loads(f.read_text()).get("version")
+                json.loads(f.read_text(encoding="utf8")).get("version")
                 for f in sorted(
                     (storage.DATA / "models").glob("*/metrics.json"), reverse=True
                 )
             }
-            active_doc = json.loads(metrics.read_text()) if metrics.exists() else None
+            active_doc = json.loads(metrics.read_text(encoding="utf8")) if metrics.exists() else None
             if db_has_ml_tables(con):
                 for row in con.execute("SELECT version FROM ml_models"):
                     if re.fullmatch(ML_VERSION, row["version"]):
@@ -514,7 +516,7 @@ def portal(req: Request):
 
             model = storage.DATA / "metrics.json"
             selected_model = (
-                json.loads(model.read_text()).get("selected")
+                json.loads(model.read_text(encoding="utf8")).get("selected")
                 if model.exists()
                 else None
             )
@@ -528,7 +530,7 @@ def portal(req: Request):
             result["sessions"] = rows(
                 con.execute(
                     "SELECT started FROM communication_sessions WHERE owner=? AND started>? ORDER BY started DESC",
-                    (uid, time.time() - 604800),
+                    (uid, time.time() - 2592000),
                 )
             )
             result["messages"] = rows(
@@ -616,7 +618,7 @@ def change(action: str, p: Action, req: Request, background: BackgroundTasks):
         elif action == "logout-all":
             con.execute("DELETE FROM sessions WHERE owner=?", (uid,))
         elif action == "delete-account":
-            if u["role"] == "admin" or p.value != u["email"]:
+            if u["role"] == "admin" or p.value.strip().lower() != u["email"]:
                 raise HTTPException(
                     422, "Enter your account email to confirm deletion."
                 )
@@ -710,6 +712,10 @@ def change(action: str, p: Action, req: Request, background: BackgroundTasks):
                 )
                 con.execute(
                     "DELETE FROM sessions WHERE owner=? AND owner IN (SELECT id FROM accounts WHERE active=0)",
+                    (p.target,),
+                )
+                con.execute(
+                    "DELETE FROM codes WHERE owner=? AND owner IN (SELECT id FROM accounts WHERE active=0)",
                     (p.target,),
                 )
             else:
@@ -850,6 +856,8 @@ def health():
         "database": "available",
         "database_backend": "PostgreSQL" if os.getenv("BLINKVAANI_POSTGRES_URL") else "SQLite",
         "email": "resend" if resend_ready() else "smtp" if smtp_ready() else "local-or-unset",
+        "proxy_secret_required": bool(os.getenv("BLINKVAANI_PROXY_SECRET", "").strip()),
+        "configured_hosts": sorted(public_web.configured_hosts()),
     }
 
 

@@ -1,10 +1,15 @@
-import React, { lazy, useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { api, go, Prefs, StudioProps } from "./shared";
 import { GoogleLogin } from "./google-login";
-import { caregiverNav, userNav } from "./workspace-nav";
 import { UILanguage, label } from "./ui-language";
 import { localCopy, WorkspaceHeading } from "./localized";
 
+const CaregiverDashboard = lazy(() =>
+  import("./role-dashboards").then((m) => ({ default: m.CaregiverDashboard })),
+);
+const UserDashboard = lazy(() =>
+  import("./role-dashboards").then((m) => ({ default: m.UserDashboard })),
+);
 const AdminAccounts = lazy(() =>
   import("./admin-accounts").then((m) => ({ default: m.AdminAccounts })),
 );
@@ -39,9 +44,6 @@ const FieldTrialAnalytics = lazy(() =>
 );
 const HistoryPanel = lazy(() =>
   import("./workspace").then((m) => ({ default: m.HistoryPanel })),
-);
-const WeeklyActivity = lazy(() =>
-  import("./workspace").then((m) => ({ default: m.WeeklyActivity })),
 );
 const QuickMessages = lazy(() =>
   import("./communication-tools").then((m) => ({ default: m.QuickMessages })),
@@ -141,39 +143,37 @@ export function PortalPage({
     }
   }
 
-  async function run(action: string, data: unknown) {
+  async function run(action: string, data: unknown): Promise<boolean> {
     try {
       await api("action/" + action, data);
       await refresh();
       notice("Saved.");
       setValue("");
+      return true;
     } catch (e) {
       notice((e as Error).message);
+      return false;
     }
   }
 
   const links = p?.links || [],
-    delivery = p?.deliveries || [],
-    history = p?.messages || [],
-    attempts = p?.practice || [];
+    delivery = p?.deliveries || [];
   const heading = <WorkspaceHeading title={page} />,
     result = (content: React.ReactNode) => (
       <>
         {heading}
-        {content}
+        <Suspense
+          fallback={
+            <div role="status" className="skeleton">
+              {t("Opening workspace…")}
+            </div>
+          }
+        >
+          {content}
+        </Suspense>
       </>
     ),
     empty = (s: string) => <p className="muted">{s}</p>;
-  const stat = (title: string, n: string | number) => (
-    <div className="card metric" key={title}>
-      <small>{title}</small>
-      <strong>{n}</strong>
-    </div>
-  );
-  const totalTime = attempts.reduce((a, r) => a + r.seconds, 0),
-    correct = attempts.filter(
-      (r) => r.target === r.answer.trim().toUpperCase(),
-    ).length;
 
   if (page === "Admin dashboard" && p?.me.role === "admin") {
     return result(<AdminDashboard />);
@@ -181,145 +181,24 @@ export function PortalPage({
   if (["Dashboard", "Caregiver dashboard", "Analytics"].includes(page)) {
     const care = p?.me.role === "caregiver";
     return result(
-      <>
-        {!care && guestPending && page === "Dashboard" && (
-          <section
-            className="banner"
-            role="region"
-            aria-label="Guest data transfer"
-          >
-            <p>
-              Temporary data from your recent Guest session is still in this
-              browser. Would you like to save it to your account?
-            </p>
-            <div className="buttons">
-              <button
-                type="button"
-                className="primary"
-                onClick={transferGuestData}
-              >
-                Transfer guest session to my account
-              </button>
-              <button type="button" onClick={discardGuestData}>
-                Discard guest data
-              </button>
-            </div>
-          </section>
-        )}
-        {!care && (
-          <section className="hero">
-            <h2>Welcome, {p?.me.name}</h2>
-            <p>
-              {prefs.calibration
-                ? "Personal calibration saved"
-                : "Calibration uses default thresholds"}{" "}
-              · {prefs.model && p?.model ? p.model : "Calibrated timing rules"}
-            </p>
-            <a className="primary btn" href="#Live communication">
-              Start communication
-            </a>
-          </section>
-        )}
-        <div className="grid">
-          {care
-            ? [
-                stat(
-                  "Connected users",
-                  links.filter((l) => l.accepted).length,
-                ),
-                stat(
-                  "Shared messages",
-                  delivery.filter((d) => d.kind === "share").length,
-                ),
-                stat(
-                  "Acknowledged requests",
-                  delivery.filter((d) => d.kind === "help" && d.ack).length,
-                ),
-                stat(
-                  "Pending requests",
-                  delivery.filter((d) => d.kind === "help" && !d.ack).length,
-                ),
-              ]
-            : [
-                stat("Communication sessions", p?.totals?.sessions || 0),
-                stat(
-                  "Connected caregivers",
-                  links.filter((l) => l.accepted).length,
-                ),
-                stat("Saved messages", history.length),
-                stat("Practice attempts", attempts.length),
-                stat(
-                  "Exact phrase matches",
-                  attempts.length
-                    ? correct + " / " + attempts.length
-                    : "Not yet measured",
-                ),
-              ]}
-        </div>
-        {p && !care && (
-          <>
-            <WeeklyActivity portal={p} />
-            <section className="card">
-              <h2>Recent messages</h2>
-              {history.length
-                ? history.slice(0, 3).map((m) => <p key={m.id}>{m.body}</p>)
-                : empty("No saved messages yet.")}
-              <h3>Latest practice</h3>
-              {attempts.length
-                ? attempts.slice(0, 3).map((r) => (
-                    <p key={r.id}>
-                      {r.target} · {r.seconds.toFixed(1)} s ·{" "}
-                      {r.target === r.answer ? "Matched" : "Retry"}
-                    </p>
-                  ))
-                : empty("Not yet measured")}
-            </section>
-          </>
-        )}
-        {care && (
-          <section className="card">
-            <h2>Recent shared activity</h2>
-            {delivery.length
-              ? delivery.slice(0, 5).map((d) => (
-                  <p key={d.id}>
-                    {d.name} · {d.body} · {when(d.at)}
-                  </p>
-                ))
-              : empty("No shared activity yet.")}
-          </section>
-        )}
-        <section className="card">
-          <h2>
-            {page === "Analytics" ? "Practice performance" : "Quick access"}
-          </h2>
-          {page === "Analytics" ? (
-            <p>
-              Total timed practice {(totalTime / 60).toFixed(1)} minutes.
-              Correctly completed characters per minute{" "}
-              {totalTime
-                ? (
-                    (attempts
-                      .filter((r) => r.target === r.answer.trim().toUpperCase())
-                      .reduce((a, r) => a + r.target.length, 0) *
-                      60) /
-                    totalTime
-                  ).toFixed(1)
-                : "—"}
-              .
-            </p>
-          ) : (
-            <div className="buttons">
-              {(care ? caregiverNav : userNav)
-                .slice(1, 6)
-                .map((n) => (
-                  <a className="btn" key={n} href={"#" + n}>
-                    {t(n)}
-                  </a>
-                ))}
-            </div>
-          )}
-        </section>
-      </>,
+      care ? (
+        <CaregiverDashboard
+          portal={p}
+          language={language}
+          refresh={refresh}
+          notice={notice}
+        />
+      ) : (
+        <UserDashboard
+          page={page}
+          portal={p}
+          prefs={prefs}
+          language={language}
+          guestPending={guestPending}
+          transferGuestData={transferGuestData}
+          discardGuestData={discardGuestData}
+        />
+      ),
     );
   }
   if (["Settings", "Caregiver settings", "Onboarding"].includes(page))
@@ -512,8 +391,7 @@ export function PortalPage({
               <div className="buttons">
                 <button
                   onClick={async () => {
-                    await run("logout-all", {});
-                    go("Home");
+                    if (await run("logout-all", {})) go("Home");
                   }}
                 >
                   {t("Sign out all devices")}
@@ -539,10 +417,12 @@ export function PortalPage({
                         />
                       </label>
                       <button
-                        disabled={value !== p.me.email}
+                        disabled={
+                          value.trim().toLowerCase() !==
+                          p.me.email.toLowerCase()
+                        }
                         onClick={async () => {
-                          await run("delete-account", { value });
-                          go("Home");
+                          if (await run("delete-account", { value })) go("Home");
                         }}
                       >
                         {t("Permanently delete my data")}

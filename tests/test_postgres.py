@@ -7,12 +7,26 @@ import unittest
 import uuid
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
 from blinkvaani import storage
 from blinkvaani.api import app, password_of
+from blinkvaani.postgres import Connection
+
+
+class PostgresAdapterTests(unittest.TestCase):
+    def test_percent_in_sql_escaped_only_when_params_bound(self):
+        raw = Mock()
+        con = Connection(raw)
+        con.execute("SELECT * FROM audit WHERE event LIKE 'Sign-in failed%'")
+        raw.execute.assert_called_with("SELECT * FROM audit WHERE event LIKE 'Sign-in failed%'")
+        raw.reset_mock()
+        con.execute("SELECT * FROM audit WHERE event LIKE 'Sign-in failed%' LIMIT ?", (30,))
+        raw.execute.assert_called_with(
+            "SELECT * FROM audit WHERE event LIKE 'Sign-in failed%%' LIMIT %s", (30,)
+        )
 
 
 @unittest.skipUnless(

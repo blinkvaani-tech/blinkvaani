@@ -89,7 +89,16 @@ def configured_hosts() -> set[str]:
     hosts = set()
     for var in ("BLINKVAANI_HOST", "RENDER_EXTERNAL_HOSTNAME", "KOYEB_PUBLIC_DOMAIN", "SPACE_HOST"):
         raw = os.getenv(var, "")
-        hosts.update(item.strip().lower() for item in raw.split(",") if item.strip())
+        for entry in raw.split(","):
+            item = entry.strip().lower()
+            if not item:
+                continue
+            if "://" in item:
+                item = (urlsplit(item).hostname or "").lower()
+            else:
+                item = item.split("/")[0].split(":")[0]
+            if item:
+                hosts.add(item)
     if not os.getenv("BLINKVAANI_HOST"):
         hosts.add("localhost")
     return hosts

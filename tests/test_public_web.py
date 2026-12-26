@@ -215,6 +215,42 @@ class PublicWebAndHostingTests(unittest.TestCase):
             self.assertEqual(post_mock.call_args.args[0], "https://api.resend.com/emails")
             self.assertEqual(post_mock.call_args.kwargs["json"]["to"], ["cloud@example.test"])
 
+        # Placeholder values or whitespace-only values must not mark Resend as configured
+        with patch.dict(
+            os.environ,
+            {
+                "BLINKVAANI_RESEND_API_KEY": " re_replace_with_api_key ",
+                "BLINKVAANI_FROM": "BlinkVaani AI <notifications@blinkvaani.in>",
+                "BLINKVAANI_SMTP": "",
+            },
+        ):
+            from blinkvaani.mail import resend_ready
+
+            self.assertFalse(resend_ready())
+
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "BLINKVAANI_RESEND_API_KEY": ' "re_trimmed_key" \n',
+                    "BLINKVAANI_FROM": ' "BlinkVaani AI <notifications@blinkvaani.in>" ',
+                },
+            ),
+            patch("blinkvaani.mail.httpx.post", return_value=fake_response) as clean_post,
+        ):
+            from blinkvaani.mail import deliver_resend, resend_ready
+
+            self.assertTrue(resend_ready())
+            deliver_resend("user@example.test", "Test", "Body")
+            self.assertEqual(
+                clean_post.call_args.kwargs["headers"]["Authorization"],
+                "Bearer re_trimmed_key",
+            )
+            self.assertEqual(
+                clean_post.call_args.kwargs["json"]["from"],
+                "BlinkVaani AI <notifications@blinkvaani.in>",
+            )
+
     def test_proxied_origin_secret_and_bootstrap_admin(self):
         with patch.dict(
             os.environ,
@@ -259,6 +295,26 @@ class PublicWebAndHostingTests(unittest.TestCase):
                 headers={**headers_render, "X-BlinkVaani-Proxy-Secret": "top-secret-proxy-token"},
             )
             self.assertEqual(ok.status_code, 200, ok.text)
+
+        # Verify scheme-prefixed BLINKVAANI_HOST still normalizes cleanly for /api/auth/login
+        with patch.dict(
+            os.environ,
+            {
+                "BLINKVAANI_SITE_URL": "https://blinkvaani.in",
+                "BLINKVAANI_HOST": "https://blinkvaani.in, https://www.blinkvaani.in/",
+                "RENDER_EXTERNAL_HOSTNAME": "blinkvaani-api.onrender.com",
+                "BLINKVAANI_PROXY_SECRET": "",
+            },
+        ):
+            res = self.client.post(
+                "/api/auth/login",
+                json={"email": "nobody@blinkvaani.in", "password": "wrong-password-123"},
+                headers={"Host": "blinkvaani-api.onrender.com", "Origin": "https://blinkvaani.in", "X-BlinkVaani": "1"},
+            )
+            self.assertEqual(res.status_code, 401, res.text)
+            info_health = self.client.get("/api/health").json()
+            self.assertFalse(info_health["proxy_secret_required"])
+            self.assertIn("blinkvaani.in", info_health["configured_hosts"])
 
     def test_ml_db_persistence_after_ephemeral_disk_wipe(self):
         with storage.db() as con:
@@ -406,6 +462,26 @@ class PublicWebAndHostingTests(unittest.TestCase):
                 asset = wasm_dir / name
                 self.assertTrue(asset.is_file(), name)
                 self.assertLess(asset.stat().st_size, 25 * 1024 * 1024, name)
+
+    def test_bootstrap_admin_handles_existing_non_admin_user(self):
+        with storage.db() as con:
+            con.execute(
+                "INSERT INTO accounts(email,name,role,password,verified) VALUES('existing-user@blinkvaani.in','Existing User','user',?,1)",
+                (password_of("existing-user-password-1"),),
+            )
+        with patch.dict(
+            os.environ,
+            {
+                "BLINKVAANI_ADMIN_EMAIL": "Existing-User@BlinkVaani.in",
+                "BLINKVAANI_ADMIN_PASSWORD": "bootstrap-admin-pw",
+            },
+        ):
+            bootstrap_admin()
+            with storage.db() as con:
+                rows = con.execute(
+                    "SELECT email, role FROM accounts WHERE email='existing-user@blinkvaani.in'"
+                ).fetchall()
+                self.assertEqual(len(rows), 1)
 
 
 if __name__ == "__main__":

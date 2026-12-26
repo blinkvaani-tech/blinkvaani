@@ -1,5 +1,12 @@
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useMemo, useState } from "react";
 import { Pending, useResource } from "./admin-accounts";
+import {
+  DonutBreakdown,
+  HorizontalBars,
+  KpiCard,
+  MultiSeriesChart,
+  PbiBucket,
+} from "./bi-charts";
 import { api } from "./shared";
 import { ServiceHealth } from "./workspace";
 
@@ -195,125 +202,371 @@ function ReportExportBar({
   );
 }
 
+type HealthData = {
+  api: string;
+  database: string;
+  database_backend?: string;
+  email?: string;
+};
+type AuditFilter = "all" | "auth" | "ml" | "care";
+
 export function AdminDashboard() {
   const [period, setPeriod] = useState<Period>("week");
+  const [revision, setRevision] = useState(0);
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [seriesFilter, setSeriesFilter] = useState<string[] | undefined>(
+    undefined,
+  );
+  const [roleSlice, setRoleSlice] = useState<string | null>(null);
+  const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const id = setInterval(() => setRevision((n) => n + 1), 15000);
+    return () => clearInterval(id);
+  }, [autoRefresh]);
+
   const { data, error } = useResource<OverviewData>(
     "admin/analytics/overview?period=" + period,
-    0,
+    revision,
   );
-  const health = useResource<{ api: string; database: string }>("health", 0);
+  const health = useResource<HealthData>("health", revision);
   const systemStatus = health.data
     ? "Online"
     : health.error
       ? "Unavailable"
       : "Checking…";
-  const series = data?.activity.series || [];
-  const maxActivity = Math.max(
-    1,
-    ...series.map((p) => p.users + p.caregivers + p.sessions),
+
+  const series = useMemo(() => data?.activity.series || [], [data]);
+  const buckets: PbiBucket[] = useMemo(
+    () =>
+      series.map((p) => ({
+        label: p.label,
+        values: {
+          users: p.users,
+          caregivers: p.caregivers,
+          sessions: p.sessions,
+          messages: p.messages,
+          requests: p.requests,
+        },
+      })),
+    [series],
   );
+
+  const totalAccounts = (data?.users || 0) + (data?.caregivers || 0);
+  const activePct = totalAccounts
+    ? Math.round(((data?.active || 0) * 100) / totalAccounts)
+    : 100;
+  const periodMessages = series.reduce((a, p) => a + p.messages, 0);
+  const periodRequests = series.reduce((a, p) => a + p.requests, 0);
+  const periodUsers = series.reduce((a, p) => a + p.users, 0);
+  const periodCare = series.reduce((a, p) => a + p.caregivers, 0);
+
+  const visibleSeriesKeys =
+    roleSlice === "users"
+      ? ["users", "sessions", "messages"]
+      : roleSlice === "caregivers"
+        ? ["caregivers", "requests"]
+        : seriesFilter;
+
+  const recentAudit = useMemo(() => data?.recent || [], [data]);
+  const filteredAudit = useMemo(
+    () =>
+      recentAudit.filter((item) => {
+        const ev = item.event.toLowerCase();
+        if (auditFilter === "auth") {
+          return (
+            ev.includes("sign-in") ||
+            ev.includes("password") ||
+            ev.includes("verification") ||
+            ev.includes("google") ||
+            ev.includes("admin")
+          );
+        }
+        if (auditFilter === "ml") {
+          return (
+            ev.includes("dataset") ||
+            ev.includes("model") ||
+            ev.includes("evaluation") ||
+            ev.includes("restore") ||
+            ev.includes("configuration")
+          );
+        }
+        if (auditFilter === "care") {
+          return (
+            ev.includes("caregiver") ||
+            ev.includes("connection") ||
+            ev.includes("feedback")
+          );
+        }
+        return true;
+      }),
+    [recentAudit, auditFilter],
+  );
+
   return (
     <>
+      <section className="card pbi-toolbar" role="region" aria-label="Admin analytics controls">
+        <div className="pbi-slicers">
+          <span className="pbi-slicer-label">Reporting period</span>
+          <div className="pbi-pills">
+            {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={period === p}
+                className={period === p ? "active" : ""}
+                onClick={() => setPeriod(p)}
+              >
+                {PERIOD_LABELS[p]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="buttons">
+          <button
+            type="button"
+            aria-pressed={autoRefresh}
+            className={autoRefresh ? "primary" : ""}
+            onClick={() => setAutoRefresh((v) => !v)}
+          >
+            {autoRefresh ? "Live 15s: On" : "Auto-refresh"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRevision((n) => n + 1)}
+          >
+            Refresh data
+          </button>
+        </div>
+      </section>
+
       {!data ? (
         <section className="card">
           <Pending error={error} />
         </section>
       ) : (
         <>
-          <div className="grid">
-            {[
-              ["Total users", data.users],
-              ["Total caregivers", data.caregivers],
-              ["Active accounts", data.active],
-              ["Communication sessions", data.sessions],
-              ["ML models", data.models],
-              ["System status", systemStatus],
-            ].map(([title, value]) => (
-              <div className="card metric" key={String(title)}>
-                <small>{title}</small>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
-          <section className="card">
-            <div className="row">
-              <h2>User registration &amp; session activity</h2>
-              <label>
-                Period
-                <select
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value as Period)}
-                >
-                  {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
-                    <option key={p} value={p}>
-                      {PERIOD_LABELS[p]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="weekchart" role="group" aria-label="Activity summary">
-              {series.slice(-12).map((point) => {
-                const count = point.users + point.caregivers + point.sessions;
-                return (
-                  <div key={point.label}>
-                    <b>{count}</b>
-                    <span
-                      style={{ height: Math.max(2, (75 * count) / maxActivity) }}
-                    />
-                    <small>{point.label}</small>
-                  </div>
+          <div className="pbi-kpi-grid">
+            <KpiCard
+              title="Total users"
+              value={data.users}
+              subtitle={`+${periodUsers} in ${PERIOD_LABELS[period].toLowerCase()}`}
+              tone="sky"
+              spark={series.map((p) => p.users)}
+              active={seriesFilter?.length === 1 && seriesFilter[0] === "users"}
+              onSelect={() => {
+                setRoleSlice(null);
+                setSeriesFilter((cur) =>
+                  cur?.length === 1 && cur[0] === "users" ? undefined : ["users"],
                 );
-              })}
-            </div>
-            <div style={{ overflowX: "auto" }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">UTC interval</th>
-                    <th scope="col">Users</th>
-                    <th scope="col">Caregivers</th>
-                    <th scope="col">Sessions</th>
-                    <th scope="col">Saved messages</th>
-                    <th scope="col">Help requests</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {series.slice(-7).map((point) => (
-                    <tr key={point.label}>
-                      <th scope="row">{point.label}</th>
-                      <td>{point.users}</td>
-                      <td>{point.caregivers}</td>
-                      <td>{point.sessions}</td>
-                      <td>{point.messages}</td>
-                      <td>{point.requests}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {data.activity.undated_registrations > 0 && (
-              <p className="muted">
-                {data.activity.undated_registrations} existing accounts were created before registration dates were recorded.
-              </p>
-            )}
-          </section>
-          <section className="card">
-            <h2>Recent system activity</h2>
-            {!data.recent.length ? (
-              <p className="muted">No system activity logged yet.</p>
-            ) : (
-              data.recent.map((item, idx) => (
-                <div className="item" key={idx}>
-                  <span>{item.event}</span>
-                  <small>{when(item.at)}</small>
+              }}
+            />
+            <KpiCard
+              title="Total caregivers"
+              value={data.caregivers}
+              subtitle={`+${periodCare} in ${PERIOD_LABELS[period].toLowerCase()}`}
+              tone="indigo"
+              spark={series.map((p) => p.caregivers)}
+              active={seriesFilter?.length === 1 && seriesFilter[0] === "caregivers"}
+              onSelect={() => {
+                setRoleSlice(null);
+                setSeriesFilter((cur) =>
+                  cur?.length === 1 && cur[0] === "caregivers"
+                    ? undefined
+                    : ["caregivers"],
+                );
+              }}
+            />
+            <KpiCard
+              title="Active accounts"
+              value={data.active}
+              subtitle={`${activePct}% active across ${totalAccounts} registered`}
+              tone="emerald"
+            />
+            <KpiCard
+              title="Communication sessions"
+              value={data.sessions}
+              subtitle={`${periodMessages} saved messages · ${periodRequests} help alerts`}
+              tone="teal"
+              spark={series.map((p) => p.sessions)}
+              active={seriesFilter?.length === 1 && seriesFilter[0] === "sessions"}
+              onSelect={() => {
+                setRoleSlice(null);
+                setSeriesFilter((cur) =>
+                  cur?.length === 1 && cur[0] === "sessions"
+                    ? undefined
+                    : ["sessions"],
+                );
+              }}
+            />
+            <KpiCard
+              title="ML models"
+              value={data.models}
+              subtitle="Trained & stored versions"
+              tone="amber"
+            />
+            <KpiCard
+              title="System status"
+              value={systemStatus}
+              subtitle={
+                health.data?.database_backend
+                  ? `${health.data.database_backend} · ${health.data.email || "mail"}`
+                  : "Checking backend"
+              }
+              tone="emerald"
+            />
+          </div>
+
+          <div className="pbi-grid-2-1">
+            <MultiSeriesChart
+              title="User registration & session activity"
+              subtitle="Click legend chips or KPI cards to slice telemetry; switch columns, trend area, or data table."
+              series={[
+                { key: "users", label: "Users", color: "#0284c7" },
+                { key: "caregivers", label: "Caregivers", color: "#4f46e5" },
+                { key: "sessions", label: "Sessions", color: "#0d9488" },
+                { key: "messages", label: "Saved messages", color: "#16a34a" },
+                { key: "requests", label: "Help requests", color: "#d97706" },
+              ]}
+              buckets={buckets}
+              activeKeys={visibleSeriesKeys}
+              onClearFilter={() => {
+                setRoleSlice(null);
+                setSeriesFilter(undefined);
+              }}
+              onToggleKey={(key) => {
+                setRoleSlice(null);
+                setSeriesFilter((prev) => {
+                  const base = prev || [
+                    "users",
+                    "caregivers",
+                    "sessions",
+                    "messages",
+                    "requests",
+                  ];
+                  if (base.includes(key)) {
+                    return base.length > 1 ? base.filter((k) => k !== key) : base;
+                  }
+                  return [...base, key];
+                });
+              }}
+            />
+
+            <DonutBreakdown
+              title="Registered role mix"
+              subtitle="Click a slice to cross-filter the activity chart."
+              centerValue={totalAccounts}
+              centerLabel="Accounts"
+              selectedKey={roleSlice}
+              onSelectSlice={(key) => {
+                setSeriesFilter(undefined);
+                setRoleSlice((cur) => (cur === key ? null : key));
+              }}
+              slices={[
+                {
+                  key: "users",
+                  label: "Communicators",
+                  value: data.users,
+                  color: "#0284c7",
+                },
+                {
+                  key: "caregivers",
+                  label: "Caregivers",
+                  value: data.caregivers,
+                  color: "#4f46e5",
+                },
+              ]}
+            />
+          </div>
+
+          {data.activity.undated_registrations > 0 && (
+            <p className="muted">
+              {data.activity.undated_registrations} existing accounts were created before registration dates were recorded.
+            </p>
+          )}
+
+          <div className="pbi-grid-2">
+            <section className="card pbi-panel">
+              <div className="pbi-panel-head">
+                <div>
+                  <h2>Recent system activity</h2>
+                  <p className="pbi-sub">Filter recent security &amp; operational events</p>
                 </div>
-              ))
-            )}
-          </section>
+                <div className="pbi-pills">
+                  {(
+                    [
+                      ["all", "All"],
+                      ["auth", "Auth"],
+                      ["ml", "ML & Sys"],
+                      ["care", "Care"],
+                    ] as const
+                  ).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={auditFilter === k}
+                      className={auditFilter === k ? "active" : ""}
+                      onClick={() => setAuditFilter(k)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {!filteredAudit.length ? (
+                <p className="muted">No system activity logged for this filter yet.</p>
+              ) : (
+                filteredAudit.map((item, idx) => (
+                  <div className="item" key={idx}>
+                    <span>{item.event}</span>
+                    <small>{when(item.at)}</small>
+                  </div>
+                ))
+              )}
+            </section>
+
+            <HorizontalBars
+              title={`${PERIOD_LABELS[period]} volume breakdown`}
+              subtitle="Totals recorded within the active reporting period"
+              items={[
+                {
+                  label: "Communication sessions",
+                  value: series.reduce((a, p) => a + p.sessions, 0),
+                  display: String(series.reduce((a, p) => a + p.sessions, 0)),
+                  color: "#0d9488",
+                },
+                {
+                  label: "Saved messages",
+                  value: periodMessages,
+                  display: String(periodMessages),
+                  color: "#16a34a",
+                },
+                {
+                  label: "Assistance requests",
+                  value: periodRequests,
+                  display: String(periodRequests),
+                  color: "#d97706",
+                },
+                {
+                  label: "New registrations",
+                  value: periodUsers + periodCare,
+                  display: String(periodUsers + periodCare),
+                  color: "#0284c7",
+                },
+              ]}
+            />
+          </div>
         </>
       )}
-      <ServiceHealth />
+      <ServiceHealth
+        healthState={{
+          data: health.data,
+          error: health.error,
+          loading: !health.data && !health.error,
+          onRecheck: () => setRevision((n) => n + 1),
+        }}
+      />
       <section className="card">
         <h2>Quick access</h2>
         <div className="buttons">
@@ -345,29 +598,37 @@ export function CommunicationAnalytics() {
     "admin/analytics/report?topic=communication&period=" + period + "&format=json",
     0,
   );
+  const buckets: PbiBucket[] = (data?.sections[0]?.rows || []).map((r) => ({
+    label: String(r[0] ?? ""),
+    values: {
+      users: Number(r[1] || 0),
+      caregivers: Number(r[2] || 0),
+      sessions: Number(r[3] || 0),
+      messages: Number(r[4] || 0),
+      requests: Number(r[5] || 0),
+    },
+  }));
   return (
     <>
-      <section className="card">
-        <div className="row">
-          <label>
-            Reporting interval
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as Period)}
-            >
-              {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
-                <option key={p} value={p}>
-                  {PERIOD_LABELS[p]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ReportExportBar
-            topic="communication"
-            period={period}
-            onError={setErrorMsg}
-          />
-        </div>
+      <section className="card pbi-toolbar" role="region" aria-label="Communication analytics controls">
+        <label className="pbi-inline-select">
+          <span>Reporting interval</span>
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as Period)}
+          >
+            {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
+              <option key={p} value={p}>
+                {PERIOD_LABELS[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ReportExportBar
+          topic="communication"
+          period={period}
+          onError={setErrorMsg}
+        />
         {errorMsg && <p role="alert">{errorMsg}</p>}
       </section>
       {!data ? (
@@ -375,7 +636,21 @@ export function CommunicationAnalytics() {
           <Pending error={error} />
         </section>
       ) : (
-        <ReportSections report={data} />
+        <>
+          <MultiSeriesChart
+            title={`Communication analytics (${PERIOD_LABELS[period]})`}
+            subtitle="Interactive time-series view of registrations, sessions, messages, and help alerts."
+            series={[
+              { key: "sessions", label: "Sessions", color: "#0d9488" },
+              { key: "messages", label: "Saved messages", color: "#16a34a" },
+              { key: "requests", label: "Help requests", color: "#d97706" },
+              { key: "users", label: "Users", color: "#0284c7" },
+              { key: "caregivers", label: "Caregivers", color: "#4f46e5" },
+            ]}
+            buckets={buckets}
+          />
+          <ReportSections report={data} />
+        </>
       )}
     </>
   );
@@ -387,6 +662,21 @@ export function FieldTrialAnalytics() {
     "admin/analytics/report?topic=research&format=json",
     0,
   );
+  const summaryRows = data?.sections[0]?.rows || [];
+  const metricVal = (label: string) => {
+    const found = summaryRows.find((r) => r[0] === label);
+    return found ? cellText(found[1]) : "—";
+  };
+  const acc = metricVal("Prompted blink accuracy (%)");
+  const accDisplay =
+    acc === "Not yet measured" || acc === "—" ? acc : `${acc}%`;
+  const classBars = (data?.sections[1]?.rows || []).map((r) => ({
+    label: `${r[0]} (n=${r[1] ?? 0})`,
+    value: typeof r[4] === "number" ? r[4] : 0,
+    display:
+      typeof r[4] === "number" ? `${r[4]}% recall` : "Not yet measured",
+    color: "#0284c7",
+  }));
   return (
     <>
       <section className="card">
@@ -410,7 +700,28 @@ export function FieldTrialAnalytics() {
           <Pending error={error} />
         </section>
       ) : (
-        <ReportSections report={data} />
+        <>
+          <div className="pbi-kpi-grid">
+            <KpiCard title="Included trials" value={metricVal("Included trials")} tone="indigo" />
+            <KpiCard
+              title="Prompted accuracy"
+              value={accDisplay}
+              tone="emerald"
+            />
+            <KpiCard title="Words / min" value={metricVal("Words per minute")} tone="sky" />
+            <KpiCard
+              title="False activations / min"
+              value={metricVal("False activations per tracked idle minute")}
+              tone="amber"
+            />
+          </div>
+          <HorizontalBars
+            title="Blink class recall (%)"
+            subtitle="Opted-in aggregate observations per prompted blink category"
+            items={classBars}
+          />
+          <ReportSections report={data} />
+        </>
       )}
     </>
   );
@@ -426,53 +737,69 @@ export function AdminReports() {
   );
   return (
     <>
-      <section className="card form">
-        <h2>Generate system &amp; research reports</h2>
-        <label>
-          Report topic
-          <select
-            value={topic}
-            onChange={(e) => setTopic(e.target.value as Topic)}
-          >
-            {(Object.keys(TOPIC_LABELS) as Topic[]).map((k) => (
-              <option key={k} value={k}>
-                {TOPIC_LABELS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {topic === "communication" && (
-          <label>
-            Interval
+      <section className="card pbi-panel">
+        <div className="pbi-panel-head">
+          <div>
+            <h2>Generate system &amp; research reports</h2>
+            <p className="pbi-sub">
+              Select a reporting domain and interval to export or print.
+            </p>
+          </div>
+          <ReportExportBar topic={topic} period={period} onError={setErrorMsg} />
+        </div>
+        <div className="pbi-toolbar-row">
+          <label className="pbi-inline-select">
+            <span>Report topic</span>
             <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as Period)}
+              value={topic}
+              onChange={(e) => setTopic(e.target.value as Topic)}
             >
-              {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
-                <option key={p} value={p}>
-                  {PERIOD_LABELS[p]}
+              {(Object.keys(TOPIC_LABELS) as Topic[]).map((k) => (
+                <option key={k} value={k}>
+                  {TOPIC_LABELS[k]}
                 </option>
               ))}
             </select>
           </label>
-        )}
-        <ReportExportBar topic={topic} period={period} onError={setErrorMsg} />
+          {topic === "communication" && (
+            <label className="pbi-inline-select">
+              <span>Interval</span>
+              <select
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as Period)}
+              >
+                {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
+                  <option key={p} value={p}>
+                    {PERIOD_LABELS[p]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
         <hr />
-        <h3>Security audit workbook</h3>
-        <div className="buttons">
-          <button
-            type="button"
-            onClick={() =>
-              downloadReport("/api/reports/audit.xlsx", "blinkvaani-audit.xlsx").catch(
-                (e) => setErrorMsg((e as Error).message),
-              )
-            }
-          >
-            Export full audit Excel
-          </button>
-          <a className="btn" href="#Security & audit logs">
-            Open security log
-          </a>
+        <div className="pbi-panel-head">
+          <div>
+            <h3>Security audit workbook</h3>
+            <p className="pbi-sub">
+              Export the full security audit trail or inspect recent logs.
+            </p>
+          </div>
+          <div className="buttons">
+            <button
+              type="button"
+              onClick={() =>
+                downloadReport("/api/reports/audit.xlsx", "blinkvaani-audit.xlsx").catch(
+                  (e) => setErrorMsg((e as Error).message),
+                )
+              }
+            >
+              Export full audit Excel
+            </button>
+            <a className="btn" href="#Security & audit logs">
+              Open security log
+            </a>
+          </div>
         </div>
         {errorMsg && <p role="alert">{errorMsg}</p>}
       </section>
@@ -497,6 +824,11 @@ export function FeedbackSupport({ refresh }: { refresh?: () => Promise<void> }) 
     "admin/analytics/feedback?status=" + status + "&offset=" + offset,
     revision,
   );
+  useEffect(() => {
+    if (data && !data.items.length && offset > 0) {
+      setOffset(Math.max(0, offset - 25));
+    }
+  }, [data, offset]);
   async function resolve(id: number) {
     if (busy) return;
     setBusy(true);
@@ -512,11 +844,14 @@ export function FeedbackSupport({ refresh }: { refresh?: () => Promise<void> }) 
     }
   }
   return (
-    <section className="card">
-      <div className="row">
-        <h2>Contact feedback &amp; support</h2>
-        <label>
-          Status
+    <section className="card pbi-panel">
+      <div className="pbi-panel-head">
+        <div>
+          <h2>Contact feedback &amp; support</h2>
+          <p className="pbi-sub">Review user inquiries and mark resolved items.</p>
+        </div>
+        <label className="pbi-inline-select">
+          <span>Status</span>
           <select
             value={status}
             onChange={(e) => {
@@ -533,45 +868,49 @@ export function FeedbackSupport({ refresh }: { refresh?: () => Promise<void> }) 
       {message && <p role="status">{message}</p>}
       {!data ? (
         <Pending error={error} />
-      ) : !data.items.length ? (
-        <p className="muted">No matching feedback items.</p>
       ) : (
         <>
-          {data.items.map((item) => (
-            <div className="item" key={item.id}>
-              <div>
-                <b>{item.body}</b>
-                <small>
-                  {when(item.at)} · {item.resolved ? "Resolved" : "Open"}
-                </small>
+          {!data.items.length ? (
+            <p className="muted">No matching feedback items.</p>
+          ) : (
+            data.items.map((item) => (
+              <div className="item" key={item.id}>
+                <div>
+                  <b>{item.body}</b>
+                  <small>
+                    {when(item.at)} · {item.resolved ? "Resolved" : "Open"}
+                  </small>
+                </div>
+                {!item.resolved && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => resolve(item.id)}
+                  >
+                    Mark resolved
+                  </button>
+                )}
               </div>
-              {!item.resolved && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => resolve(item.id)}
-                >
-                  Mark resolved
-                </button>
-              )}
+            ))
+          )}
+          {(offset > 0 || data.more) && (
+            <div className="buttons">
+              <button
+                type="button"
+                disabled={offset === 0}
+                onClick={() => setOffset(Math.max(0, offset - 25))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={!data.more}
+                onClick={() => setOffset(offset + 25)}
+              >
+                Next
+              </button>
             </div>
-          ))}
-          <div className="buttons">
-            <button
-              type="button"
-              disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - 25))}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={!data.more}
-              onClick={() => setOffset(offset + 25)}
-            >
-              Next
-            </button>
-          </div>
+          )}
         </>
       )}
     </section>

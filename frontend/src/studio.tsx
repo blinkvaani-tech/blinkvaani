@@ -144,12 +144,20 @@ export function Studio({
       ...(phrases[lang] || phrases["en-US"]),
     ]),
   ];
+  const acceptedLinks = (portal?.links || []).filter((l) => l.accepted);
   const allowShare =
-    portal?.me.role === "user" && (portal.links || []).some((l) => l.accepted);
+    portal?.me.role === "user" && acceptedLinks.length > 0;
   const selectedRecipient =
-    recipient || portal?.links?.find((l) => l.accepted)?.id || 0;
+    acceptedLinks.find((l) => l.id === recipient)?.id ||
+    acceptedLinks[0]?.id ||
+    0;
   const undo = useRef<string[]>([]),
     redo = useRef<string[]>([]);
+  function syncGuestDraft(value: string) {
+    if (!isGuestDraftPage) return;
+    if (value) sessionStorage.setItem("blink-guest-draft", value);
+    else sessionStorage.removeItem("blink-guest-draft");
+  }
   function text(value: string) {
     value = value.slice(0, 2000);
     if (draftRef.current === value) return;
@@ -158,10 +166,7 @@ export function Studio({
     redo.current = [];
     draftRef.current = value;
     setDraft(value);
-    if (isGuestDraftPage) {
-      if (value) sessionStorage.setItem("blink-guest-draft", value);
-      else sessionStorage.removeItem("blink-guest-draft");
-    }
+    syncGuestDraft(value);
   }
   function code(value: string) {
     symbolsRef.current = value;
@@ -413,6 +418,7 @@ export function Studio({
           to.current.push(draftRef.current);
           draftRef.current = from.current.pop()!;
           setDraft(draftRef.current);
+          syncGuestDraft(draftRef.current);
           code("");
           timing.current = { symbolAt: 0, wordAt: 0 };
         }
@@ -816,7 +822,7 @@ export function Studio({
       closed: +(median(samples.open) * 0.68).toFixed(3),
       short: +((n + s) / 2).toFixed(3),
       long: +((s + l) / 2).toFixed(3),
-      command: Math.max(cal.command, l + 0.55),
+      command: +Math.min(5, Math.max(cal.command, l + 0.55)).toFixed(3),
     };
     setCal(next);
     close();
@@ -1015,7 +1021,7 @@ export function Studio({
             <button
               className="primary"
               onClick={() =>
-                socket.current || browserStopRef.current
+                active || socket.current || browserStopRef.current
                   ? close()
                   : void start()
               }
@@ -1434,13 +1440,11 @@ export function Studio({
                   value={selectedRecipient}
                   onChange={(e) => setRecipient(Number(e.target.value))}
                 >
-                  {portal?.links
-                    ?.filter((l) => l.accepted)
-                    .map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name}
-                      </option>
-                    ))}
+                  {acceptedLinks.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}

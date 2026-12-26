@@ -283,6 +283,126 @@ class PortalTests(unittest.TestCase):
             422,
         )
 
+    def test_portal_sessions_30_day_window(self):
+        import time
+
+        uid = self.signup(self.user, "sessions30", "user")
+        now = time.time()
+        with storage.db() as con:
+            for idx, age_days in enumerate((5, 20, 40)):
+                con.execute(
+                    "INSERT INTO communication_sessions(owner,nonce,started) VALUES(?,?,?)",
+                    (uid, f"00000000-0000-4000-8000-00000000000{idx}", now - age_days * 86400),
+                )
+        data = self.user.get("/api/portal").json()
+        self.assertEqual(data["totals"]["sessions"], 3)
+        returned_ages = sorted((now - row["started"]) / 86400 for row in data["sessions"])
+        self.assertEqual(len(returned_ages), 2)
+        self.assertTrue(4.5 < returned_ages[0] < 5.5)
+        self.assertTrue(19.5 < returned_ages[1] < 20.5)
+
+    def test_disabled_account_otp_rejected_and_codes_cleared(self):
+        import time
+
+        from blinkvaani.api import password_of
+
+        uid_reset = self.signup(self.user, "suspendedreset", "user")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                self.user.post(
+                    "/api/auth/forgot", json={"email": "suspendedreset@example.test"}
+                ).status_code,
+                200,
+            )
+
+        unverified_client = self.client()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                unverified_client.post(
+                    "/api/auth/register",
+                    json={
+                        "email": "suspendedverify@example.test",
+                        "name": "suspendedverify",
+                        "password": "example-pass-123",
+                        "role": "user",
+                    },
+                ).status_code,
+                200,
+            )
+
+        admin = self.client()
+        with storage.db() as con:
+            uid_verify = con.execute(
+                "SELECT id FROM accounts WHERE email='suspendedverify@example.test'"
+            ).fetchone()[0]
+            con.execute(
+                "INSERT INTO accounts(email,name,role,password,verified) VALUES(?,?,'admin',?,1)",
+                ("adminotp@example.test", "Admin", password_of("administrator-pw")),
+            )
+        self.assertEqual(
+            admin.post(
+                "/api/auth/login",
+                json={"email": "adminotp@example.test", "password": "administrator-pw"},
+            ).status_code,
+            200,
+        )
+        for target_id in (uid_reset, uid_verify):
+            self.assertEqual(
+                admin.post(
+                    "/api/action/account-status",
+                    json={"target": target_id, "value": "disable"},
+                ).status_code,
+                200,
+            )
+        with storage.db() as con:
+            remaining_codes = con.execute(
+                "SELECT count(*) FROM codes WHERE owner IN (?, ?)",
+                (uid_reset, uid_verify),
+            ).fetchone()[0]
+            self.assertEqual(remaining_codes, 0)
+            # Even if a pre-existing OTP row exists, a disabled account cannot verify or reset.
+            con.execute(
+                "INSERT INTO codes(owner,purpose,digest,expires,tries) VALUES(?,?,?,?,0)",
+                (uid_reset, "reset", storage.digest("654321"), time.time() + 600),
+            )
+            con.execute(
+                "INSERT INTO codes(owner,purpose,digest,expires,tries) VALUES(?,?,?,?,0)",
+                (uid_verify, "verify", storage.digest("123456"), time.time() + 600),
+            )
+
+        reset_resp = self.user.post(
+            "/api/auth/reset",
+            json={
+                "email": "suspendedreset@example.test",
+                "password": "new-password-999",
+                "code": "654321",
+            },
+        )
+        self.assertEqual(reset_resp.status_code, 400)
+        self.assertEqual(
+            reset_resp.json()["detail"],
+            "Invalid or expired OTP. Request a new one.",
+        )
+
+        verify_resp = unverified_client.post(
+            "/api/auth/verify",
+            json={"email": "suspendedverify@example.test", "code": "123456"},
+        )
+        self.assertEqual(verify_resp.status_code, 400)
+        self.assertEqual(
+            verify_resp.json()["detail"],
+            "Invalid or expired OTP. Request a new one.",
+        )
+
+    def test_self_delete_account_case_insensitive_email(self):
+        self.signup(self.user, "delcase", "user")
+        resp = self.user.post(
+            "/api/action/delete-account",
+            json={"value": "DelCase@Example.Test"},
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(self.user.get("/api/me").status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()

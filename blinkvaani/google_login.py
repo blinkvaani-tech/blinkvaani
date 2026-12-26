@@ -54,11 +54,11 @@ def config():
 
 def request_host(req: Request) -> str:
     forwarded = req.headers.get("x-blinkvaani-forwarded-host", "").strip()
-    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "")
+    proxy_secret = os.getenv("BLINKVAANI_PROXY_SECRET", "").strip()
     if forwarded and (
         not proxy_secret
         or hmac.compare_digest(
-            req.headers.get("x-blinkvaani-proxy-secret", ""), proxy_secret
+            req.headers.get("x-blinkvaani-proxy-secret", "").strip(), proxy_secret
         )
     ):
         from . import public_web

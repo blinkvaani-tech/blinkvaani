@@ -122,6 +122,15 @@ body {
   margin-right: 8px;
 }
 
+.site input[type="range"] {
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--bv-brand-solid);
+  min-height: 44px;
+  cursor: pointer;
+}
+
 .site textarea {
   resize: vertical;
 }
@@ -134,14 +143,14 @@ body {
 }
 
 .site .muted {
-  color: var(--bv-text-soft);
+  color: var(--bv-muted);
   font-size: 0.93em;
   margin: 12px 0;
 }
 
 .site .status {
   font-size: 12px;
-  color: var(--bv-text-soft);
+  color: var(--bv-muted);
 }
 
 .site .item {

@@ -260,9 +260,20 @@ export function WeeklyActivity({ portal: p }: { portal: Portal }) {
   );
 }
 
-export function ServiceHealth() {
+export type HealthState = {
+  data?: { api: string; database: string };
+  error?: string;
+  loading?: boolean;
+  onRecheck?: () => void;
+};
+
+export function ServiceHealth({ healthState }: { healthState?: HealthState } = {}) {
   const [message, setMessage] = useState("Checking local services…");
   async function check() {
+    if (healthState?.onRecheck) {
+      healthState.onRecheck();
+      return;
+    }
     try {
       const r = await api("health");
       setMessage("API " + r.api + " · Database " + r.database);
@@ -270,14 +281,25 @@ export function ServiceHealth() {
       setMessage("Service check failed");
     }
   }
+  const managed = Boolean(healthState);
   useEffect(() => {
+    if (managed) return;
     void check();
-  }, []);
+  }, [managed]);
+
+  const statusMessage = healthState
+    ? healthState.data
+      ? "API " + healthState.data.api + " · Database " + healthState.data.database
+      : healthState.error
+        ? "Service check failed"
+        : "Checking local services…"
+    : message;
+
   return (
     <section className="card">
       <h2>Service health</h2>
-      <p role="status">{message}</p>
-      <button onClick={check}>Check again</button>
+      <p role="status">{statusMessage}</p>
+      <button onClick={() => void check()}>Check again</button>
     </section>
   );
 }

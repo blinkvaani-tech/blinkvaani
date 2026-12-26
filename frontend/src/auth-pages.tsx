@@ -264,13 +264,26 @@ export function Auth({
           <button
             type="button"
             disabled={busy}
-            onClick={() =>
-              api(page === "Reset password" ? "auth/forgot" : "auth/resend", {
-                email,
-              })
-                .then((d) => setFeedback(d.notice))
-                .catch((e) => setFeedback(e.message))
-            }
+            onClick={async () => {
+              const trimmedEmail = email.trim();
+              if (busy) return;
+              if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+                setFeedback("Enter a valid email address first.");
+                return;
+              }
+              setBusy(true);
+              try {
+                const d = await api(
+                  page === "Reset password" ? "auth/forgot" : "auth/resend",
+                  { email: trimmedEmail },
+                );
+                setFeedback(d.notice);
+              } catch (e) {
+                setFeedback((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
           >
             {t(page === "Reset password" ? "Resend OTP" : "Resend code")}
           </button>

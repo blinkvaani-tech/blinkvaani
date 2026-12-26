@@ -143,7 +143,8 @@ class Camera:
 async def camera_route(ws: WebSocket):
     origin = urlsplit(ws.headers.get("origin", ""))
     if (
-        ws.client.host not in ("127.0.0.1", "::1")
+        not ws.client
+        or ws.client.host not in ("127.0.0.1", "::1")
         or origin.hostname not in ("127.0.0.1", "localhost", "::1")
         or origin.netloc != ws.headers.get("host")
         or origin.scheme not in ("http", "https")

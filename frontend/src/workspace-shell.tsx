@@ -82,6 +82,33 @@ const helpCards = [
   ],
 ];
 
+const NAV_ICONS: Record<string, string> = {
+  Home: "⌂",
+  "Live demo": "◉",
+  Dashboard: "⌂",
+  "Live communication": "◉",
+  "Field trials": "◎",
+  Calibration: "≋",
+  "Word assistant": "▦",
+  "Virtual keyboard": "▤",
+  "Quick messages": "⊞",
+  "Morse guide": "▷",
+  Practice: "◷",
+  History: "▥",
+  Analytics: "♧",
+  "My caregivers": "◇",
+  Notifications: "⚑",
+  Profile: "○",
+  Settings: "⚙",
+  Help: "?",
+  "Caregiver dashboard": "⌂",
+  "Connected users": "◇",
+  Inbox: "▤",
+  "Assistance requests": "▷",
+  "Shared activity": "◷",
+  "Caregiver settings": "⚙",
+};
+
 export type WorkspaceShellProps = StudioProps & {
   page: string;
   guestPath: boolean;
@@ -198,7 +225,7 @@ export function WorkspaceShell(wsProps: WorkspaceShellProps) {
               {t(portal ? "Workspace" : "Guest workspace")}
             </div>
             <nav>
-              {nav.map((n, i) => (
+              {nav.map((n) => (
                 <a
                   key={n}
                   href={
@@ -219,25 +246,7 @@ export function WorkspaceShell(wsProps: WorkspaceShellProps) {
                   aria-current={n === page ? "page" : undefined}
                 >
                   <span className="navicon" aria-hidden>
-                    {
-                      [
-                        "⌂",
-                        "◉",
-                        "◎",
-                        "≋",
-                        "▦",
-                        "▤",
-                        "⊞",
-                        "▷",
-                        "◷",
-                        "▥",
-                        "♧",
-                        "◇",
-                        "○",
-                        "⚙",
-                        "?",
-                      ][i]
-                    }
+                    {NAV_ICONS[n] || "•"}
                   </span>
                   {t(n)}
                 </a>
@@ -312,7 +321,14 @@ export function WorkspaceShell(wsProps: WorkspaceShellProps) {
             )}
             <details className="profile-menu">
               <summary>{portal?.me.name || t("Workspace")}</summary>
-              <div>
+              <div
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest("a, button")) {
+                    const details = e.currentTarget.closest("details");
+                    if (details) details.open = false;
+                  }
+                }}
+              >
                 <a
                   href={
                     role === "admin"

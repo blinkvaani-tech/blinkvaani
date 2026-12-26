@@ -29,7 +29,9 @@ class Connection:
             # Serialize the existing short read-check-write transactions, including
             # one-time token consumption, across all BlinkVaani server processes.
             return self.conn.execute("SELECT pg_advisory_xact_lock(731210,1)")
-        return self.conn.execute(sql.replace("?", "%s"), params if params else None)
+        if not params:
+            return self.conn.execute(sql)
+        return self.conn.execute(sql.replace("%", "%%").replace("?", "%s"), params)
 
 
 @contextmanager

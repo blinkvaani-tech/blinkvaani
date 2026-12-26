@@ -573,8 +573,7 @@ export async function startBrowserMediaPipeCamera({
             videoElement.videoWidth,
             videoElement.videoHeight,
           );
-          const effectiveQuality =
-            quality || (lightWarning && !pair ? lightWarning : lightWarning);
+          const effectiveQuality = quality || lightWarning;
           const usablePair = lightWarning ? null : pair;
           const ratio = usablePair
             ? (usablePair[0] + usablePair[1]) / 2
